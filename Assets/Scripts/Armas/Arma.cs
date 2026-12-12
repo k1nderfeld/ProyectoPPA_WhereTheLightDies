@@ -88,6 +88,7 @@ public abstract class Arma : MonoBehaviour, IRecogible
         if (UsaMunicion) municionActual--;
         Sonar(sonidoAtaque);
         Retroceso();
+        EfectosCamara.Sacudir(UsaMunicion ? 0.03f : 0.015f); // la cámara tiembla un poco al disparar
 
         if (fogonazo != null)
         {
@@ -102,10 +103,14 @@ public abstract class Arma : MonoBehaviour, IRecogible
             if (Physics.Raycast(camara.position, DireccionDelRayo(camara), out golpe, rango))
             {
                 Enemigo enemigo = golpe.collider.GetComponentInParent<Enemigo>();
-                if (enemigo is EnemigoJefe jefe)
-                    jefe.RecibirDanio(danioPorRayo, golpe.collider); // el jefe revisa si fue en la cabeza
-                else if (enemigo != null)
-                    enemigo.RecibirDanio(danioPorRayo);
+                if (enemigo != null)
+                {
+                    if (enemigo is EnemigoJefe jefe)
+                        jefe.RecibirDanio(danioPorRayo, golpe.collider); // el jefe revisa si fue en la cabeza
+                    else
+                        enemigo.RecibirDanio(danioPorRayo);
+                    Sangre.Impacto(golpe.point, golpe.normal); // salpica sangre donde pegó
+                }
                 else if (UsaMunicion && !golpe.collider.isTrigger)
                     DejarMarca(golpe); // las balas marcan paredes y suelo; la palanca no
                 if (sonidoImpacto != null) AudioSource.PlayClipAtPoint(sonidoImpacto, golpe.point, 0.6f * Ajustes.VolumenEfectos);
