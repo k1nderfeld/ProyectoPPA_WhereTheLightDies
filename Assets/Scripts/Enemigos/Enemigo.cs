@@ -97,7 +97,7 @@ public abstract class Enemigo : MonoBehaviour
     protected abstract void Perseguir();
 
     // Hace daño cada cierto tiempo mientras el jugador esté al alcance (RF-06)
-    protected void Atacar()
+    protected virtual void Atacar()
     {
         contadorAtaque += Time.deltaTime;
         if (contadorAtaque >= tiempoEntreAtaques)
@@ -162,7 +162,7 @@ public abstract class Enemigo : MonoBehaviour
 
     // Lo "oye" si está muy cerca (aunque esté a su espalda) o si corre cerca.
     // Tiene que haber camino libre entre los dos: a través de una pared no lo oye.
-    protected bool OyeAlJugador()
+    protected virtual bool OyeAlJugador()
     {
         Vector3 alJugador = jugador.position - transform.position;
         alJugador.y = 0f;
@@ -184,7 +184,7 @@ public abstract class Enemigo : MonoBehaviour
 
     // Lanza 19 rayos de -45° a 45° (cada 5°). Si alguno toca al jugador, lo ve.
     // Los rayos ignoran los triggers (zonas invisibles como la salida o los objetos para recoger).
-    protected bool VeAlJugador()
+    protected virtual bool VeAlJugador()
     {
         for (int i = 0; i < 19; i++)
         {
@@ -199,4 +199,15 @@ public abstract class Enemigo : MonoBehaviour
         }
         return false;
     }
+
+
+    protected void CambiarColorNormal(Color nuevo)
+    {
+        for (int i = 0; i < partes.Length; i++)
+        {
+            coloresNormales[i] = nuevo;
+            if (partes[i] != null) partes[i].material.color = nuevo;
+        }
+    }
+
 }
