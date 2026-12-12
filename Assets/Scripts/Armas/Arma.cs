@@ -105,12 +105,14 @@ public abstract class Arma : MonoBehaviour, IRecogible
                 Enemigo enemigo = golpe.collider.GetComponentInParent<Enemigo>();
                 if (enemigo != null)
                 {
-                    enemigo.RecibirDanio(danioPorRayo);
+                    if (enemigo is EnemigoJefe jefe)
+                        jefe.RecibirDanio(danioPorRayo, golpe.collider); // el jefe revisa si fue en la cabeza
+                    else
+                        enemigo.RecibirDanio(danioPorRayo);
                     Sangre.Impacto(golpe.point, golpe.normal); // salpica sangre donde pegó
                 }
                 else if (UsaMunicion && !golpe.collider.isTrigger)
                     DejarMarca(golpe); // las balas marcan paredes y suelo; la palanca no
-
                 if (sonidoImpacto != null) AudioSource.PlayClipAtPoint(sonidoImpacto, golpe.point, 0.6f * Ajustes.VolumenEfectos);
             }
         }
