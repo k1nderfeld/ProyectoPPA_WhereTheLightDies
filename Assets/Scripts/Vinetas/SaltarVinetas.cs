@@ -20,6 +20,9 @@ public class SaltarVinetas : MonoBehaviour
     {
         if (saltarConEscape && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             Saltar();
+        // Con mando se salta con Options (start) o Círculo
+        if (Gamepad.current != null && (Gamepad.current.startButton.wasPressedThisFrame || Gamepad.current.buttonEast.wasPressedThisFrame))
+            Saltar();
     }
 
     void Saltar()

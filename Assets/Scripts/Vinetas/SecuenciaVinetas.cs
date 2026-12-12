@@ -111,7 +111,7 @@ public class SecuenciaVinetas : MonoBehaviour
         else StartCoroutine(PasarA(indice + 1));
     }
 
-    // Clic izquierdo o Espacio, Enter o flecha derecha.
+    // Clic izquierdo o Espacio, Enter o flecha derecha. Con mando: X (abajo) o cruceta a la derecha.
     bool PidioAvanzar()
     {
         bool clic = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreInterfaz();
@@ -119,7 +119,10 @@ public class SecuenciaVinetas : MonoBehaviour
                      (Keyboard.current.spaceKey.wasPressedThisFrame ||
                       Keyboard.current.enterKey.wasPressedThisFrame ||
                       Keyboard.current.rightArrowKey.wasPressedThisFrame);
-        return clic || tecla;
+        bool mando = Gamepad.current != null &&
+                     (Gamepad.current.buttonSouth.wasPressedThisFrame ||
+                      Gamepad.current.dpad.right.wasPressedThisFrame);
+        return clic || tecla || mando;
     }
 
     // True si el mouse está encima de algo de la interfaz (el botón Saltar), para no avanzar al pulsarlo.
