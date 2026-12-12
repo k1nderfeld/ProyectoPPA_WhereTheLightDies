@@ -9,7 +9,8 @@ Assets/
 ├── Arte/                 Todo lo visual que hacemos nosotros
 │   ├── Concepto/         Dibujos de referencia (POV, protagonista, enemigos)
 │   ├── Interfaz/         Imágenes de menús y pantallas (fondos, degradados, íconos)
-│   └── Materiales/       Materiales (.mat) de las figuras de las escenas
+│   ├── Materiales/       Materiales (.mat) de las figuras de las escenas
+│   └── Vinetas/          Dibujos de la intro (una imagen por viñeta; signos y textos aparte)
 ├── Audio/
 │   ├── Musica/           Música y sonidos ambientales largos
 │   └── Efectos/          Sonidos cortos (clics, disparos, pasos, golpes)
@@ -22,7 +23,8 @@ Assets/
 │   ├── Jugador/          El protagonista, su cámara y el inventario
 │   ├── Menu/             Menú principal, opciones y pausa
 │   ├── Recogibles/       Lo que se recoge con E (IRecogible, munición)
-│   └── Sistemas/         Código que usa todo el juego (por ejemplo, Ajustes)
+│   ├── Sistemas/         Código que usa todo el juego (por ejemplo, Ajustes)
+│   └── Vinetas/          La intro en viñetas (secuencia, cámara, viñetas y adornos)
 └── Terceros/             Assets descargados (no se modifican). Ej.: Infima Games
 ```
 
