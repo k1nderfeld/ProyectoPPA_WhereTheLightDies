@@ -123,6 +123,7 @@ public abstract class Enemigo : MonoBehaviour
         if (contadorAtaque >= tiempoEntreAtaques)
         {
             contadorAtaque = 0f;
+            Debug.Log($"[ENEMIGO] cuerpo a cuerpo, danio={danio}, t={Time.time:F2}");
             protagonista.RecibirDanio(danio);
             if (sonidos != null) sonidos.Golpe();
             if (animador != null) animador.SetTrigger("Atacar");
