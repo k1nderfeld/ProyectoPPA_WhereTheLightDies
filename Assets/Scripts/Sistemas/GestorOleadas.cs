@@ -46,6 +46,22 @@ public class GestorOleadas : MonoBehaviour
         StartCoroutine(CicloDeOleadas());
     }
 
+    public void Configurar(Transform[] puntos, int oleadas, int primeraOleada, int extraPorOleada, int maximoVivos)
+    {
+        StopAllCoroutines();
+        puntosAparicion = puntos;
+        cantidadOleadas = oleadas;
+        enemigosPrimeraOleada = primeraOleada;
+        enemigosExtraPorOleada = extraPorOleada;
+        maximoVivosALaVez = maximoVivos;
+        esperarActivacion = true;
+        activadas = false;
+        vivos.Clear();
+        OleadaActual = 0;
+        Terminado = cantidadOleadas <= 0;
+        MusicaFondo.EnCombate = false;
+    }
+
     IEnumerator CicloDeOleadas()
     {
         yield return new WaitForSeconds(3f); // un momento para ubicarse antes de la primera

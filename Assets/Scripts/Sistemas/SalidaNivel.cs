@@ -28,6 +28,13 @@ public class SalidaNivel : MonoBehaviour
             return;
         }
 
+        NivelManager niveles = NivelManager.Instancia;
+        if (niveles != null && niveles.HaySiguiente)
+        {
+            niveles.CargarSiguiente();
+            return;
+        }
+
         pantallaFinal.Ganar();
     }
 }

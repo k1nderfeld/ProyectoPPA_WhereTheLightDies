@@ -27,6 +27,7 @@ Lista de todos los scripts del proyecto, para qué sirve cada uno y dónde se us
 | `IRecogible` | `Scripts/Recogibles` | **Interfaz** de lo que se recoge con E: un texto para el aviso y el método `Recoger`. La implementan `Arma` y `Municion`. | Ningún objeto |
 | `Municion` | `Scripts/Recogibles` | Caja de cargadores o cartuchos en el suelo. Al recogerla guarda una unidad por vez con `Protagonista.RecogerMunicion`; lo que no cabe se queda en el suelo. `CrearCaja` crea una caja en el suelo (se usa al botar munición). | Cada caja de munición |
 | `AvisoRecoger` | `Scripts/Menu` | Muestra abajo "E  Recoger…" cuando hay algo cerca, o mensajes cortos como "No hay espacio en el inventario". No muestra salud, munición ni estamina (RF-08). | `Canvas_Avisos` |
+| `NivelManager` | `Scripts/Niveles` | Clase `NivelManager` del diagrama. Lleva el nivel actual y, al llegar a la salida con el nivel despejado, pasa al siguiente (RF-22) con un fundido a negro y el nombre del nivel. Los niveles 2 (*Las galerías*) y 3 (*El pozo*, arena del jefe final) se construyen por código, cada uno 40 m más abajo que el anterior; reutiliza la salida, el gestor de oleadas, los materiales y los mensajes de pared de `Sotano_Jugable`. En el último nivel la salida muestra la victoria. | Se crea solo al cargar una escena con `SalidaNivel` |
 
 ## Comandos del menú Goty Devs
 
@@ -70,7 +71,8 @@ El diagrama de clases del equipo está en [`diagrama_clases.png`](diagrama_clase
 | `Arma` y subclases | `Scripts/Armas/` | Hechas `Arma`, `Pistola`, `Escopeta` y `CuerpoACuerpo`. Falta `Granada` (RF-16) |
 | `Enemigo` y `EnemigoTerrestre` | `Scripts/Enemigos/EnemigoTerrestre.cs` | En progreso: solo tiene la visión por rayos; no hay clase `Enemigo` base (#11) |
 | `EnemigoVolador` y `JefeFinal` | — | No existen (#11 y #13) |
-| `GameManager` y `NivelManager` | — | No existen (#13) |
+| `NivelManager` | `Scripts/Niveles/NivelManager.cs` | En progreso: hecho `CargarSiguiente` (RF-22) y el diseño de los niveles 2 y 3. Falta `Reiniciar` (RF-25) |
+| `GameManager` | — | No existe (#13) |
 | Munición recogible (no está en el diagrama) | `Scripts/Recogibles/Municion.cs` | Hecha (se recoge con E) |
 
 `Inventario` y `Slot` agregan métodos de apoyo que no están en el diagrama (`AgregarMunicion`, `QuitarMunicion`, `ContarMunicion`, `GuardarArma`, `Reservar`, `Vaciar`); no cambian sus atributos ni sus relaciones.
