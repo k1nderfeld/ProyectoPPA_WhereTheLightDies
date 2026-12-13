@@ -1,6 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
+using Unity.AI.Navigation;
 using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -13,11 +17,6 @@ public class NivelManager : MonoBehaviour
     [SerializeField] private float profundidadPorNivel = 40f;
     [SerializeField] private float duracionFundido = 0.8f;
     [SerializeField] private float duracionTitulo = 1.6f;
-
-    static readonly string[] ObjetosPrimerNivel =
-    {
-        "Nivel_Sotano", "Pasillo_Tutorial", "Armas_y_Municion", "Enemigos_Voladores_Ojos", "PuntosAparicion", "Enemigos"
-    };
 
     const float AlturaPuntoAparicion = 1.033f;
 
@@ -47,7 +46,6 @@ public class NivelManager : MonoBehaviour
     GestorOleadas oleadas;
     SalidaNivel salida;
     GameObject plantillaMensaje;
-    readonly List<GameObject> primerNivel = new List<GameObject>();
     GameObject nivelConstruido;
     Transform raiz;
     DisenoNivel diseno;
@@ -82,20 +80,14 @@ public class NivelManager : MonoBehaviour
     {
         Instancia = this;
         protagonista = FindAnyObjectByType<Protagonista>();
-        oleadas = FindAnyObjectByType<GestorOleadas>();
         salida = FindAnyObjectByType<SalidaNivel>();
+        oleadas = salida.oleadas != null ? salida.oleadas : FindAnyObjectByType<GestorOleadas>();
 
         MensajePared mensaje = FindAnyObjectByType<MensajePared>();
         if (mensaje != null) plantillaMensaje = mensaje.gameObject;
 
-        foreach (string nombre in ObjetosPrimerNivel)
-        {
-            GameObject objeto = GameObject.Find(nombre);
-            if (objeto != null) primerNivel.Add(objeto);
-        }
-
         materialPiso = MaterialDe("Nivel_Sotano/Estructura/Piso");
-        materialPared = MaterialDe("Nivel_Sotano/Estructura/Pared_Norte");
+        materialPared = MaterialDe("Nivel_Sotano/Estructura/Pared_Este");
         materialTecho = MaterialDe("Nivel_Sotano/Estructura/Techo");
         materialMueble = MaterialDe("Nivel_Sotano/Zona_Entrada/Mesa");
         materialSangre = MaterialPlano(new Color(0.22f, 0.01f, 0.01f), 0.6f);
@@ -138,11 +130,11 @@ public class NivelManager : MonoBehaviour
 
     void ConstruirNivel(int nivel)
     {
-        salida.transform.SetParent(null, true);
+        salida.transform.SetParent(transform, true);
+        if (oleadas != null) oleadas.transform.SetParent(transform, true);
 
         if (nivelConstruido != null) Destroy(nivelConstruido);
-        foreach (GameObject objeto in primerNivel)
-            if (objeto != null) objeto.SetActive(false);
+        OcultarNivelAnterior();
 
         nivelConstruido = new GameObject("Nivel_" + nivel);
         raiz = nivelConstruido.transform;
@@ -151,6 +143,7 @@ public class NivelManager : MonoBehaviour
         diseno = new DisenoNivel();
         if (nivel >= cantidadNiveles) ConstruirPozo();
         else ConstruirGalerias();
+        ConstruirNavegacion();
 
         salida.transform.SetParent(raiz, false);
         salida.transform.localPosition = diseno.salida;
@@ -341,6 +334,28 @@ public class NivelManager : MonoBehaviour
         Luz(new Vector3(-6f, 5f, 6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, true);
         Luz(new Vector3(6f, 5f, 6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, false);
         Luz(new Vector3(0f, 5.2f, 6f), new Color(1f, 0.55f, 0.45f), 4.5f, 12f, true);
+    }
+
+    void OcultarNivelAnterior()
+    {
+        foreach (GameObject objeto in SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (objeto == gameObject || objeto == nivelConstruido || !objeto.activeSelf) continue;
+            if (objeto.GetComponent<Protagonista>() != null) continue;
+            if (objeto.GetComponent<Canvas>() != null) continue;
+            if (objeto.GetComponent<EventSystem>() != null) continue;
+            if (objeto.GetComponent<Volume>() != null) continue;
+            if (objeto.GetComponent<MusicaFondo>() != null) continue;
+            objeto.SetActive(false);
+        }
+    }
+
+    void ConstruirNavegacion()
+    {
+        NavMeshSurface superficie = nivelConstruido.AddComponent<NavMeshSurface>();
+        superficie.collectObjects = CollectObjects.Children;
+        superficie.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+        superficie.BuildNavMesh();
     }
 
     void MoverJugador(Vector3 posicion)

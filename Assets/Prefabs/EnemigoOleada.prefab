@@ -138,10 +138,10 @@ MonoBehaviour:
   distanciaOido: 3
   distanciaOidoCorriendo: 8
   colorAtaque: {r: 1, g: 0, b: 0, a: 1}
-  probMunicion: 0.35
+  probMunicion: 0.55
   probCuracion: 0.15
   velocidadPatrulla: 1.5
-  velocidadPersecucion: 4
+  velocidadPersecucion: 2.5
   distanciaParaDetenerse: 1.2
   radioPatrulla: 10
   tiempoDireccion: 4
@@ -174,8 +174,12 @@ PrefabInstance:
     m_TransformParent: {fileID: 1793720667675377471}
     m_Modifications:
     - target: {fileID: -9048495559995163179, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -9048495559995163179, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -9048495559995163179, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -234,24 +238,36 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -6865293659971334859, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -6865293659971334859, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -6865293659971334859, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 87f376ab19724fa44b736540cb61bead, type: 2}
     - target: {fileID: -655026847422248307, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: -655026847422248307, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -655026847422248307, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 87f376ab19724fa44b736540cb61bead, type: 2}
     - target: {fileID: 895978946930220574, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 895978946930220574, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 895978946930220574, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -262,16 +278,24 @@ PrefabInstance:
       value: Modelo
       objectReference: {fileID: 0}
     - target: {fileID: 2913041632664093551, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2913041632664093551, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2913041632664093551, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 87f376ab19724fa44b736540cb61bead, type: 2}
     - target: {fileID: 4191783227767454639, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
+      propertyPath: m_Quality
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4191783227767454639, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_UpdateWhenOffscreen
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4191783227767454639, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -283,7 +307,7 @@ PrefabInstance:
       objectReference: {fileID: 9100000, guid: c28d2d38984f9f84eba69e6289a9c70d, type: 2}
     - target: {fileID: 5866666021909216657, guid: 91091f050c18f4342963b3d75ce91b24, type: 3}
       propertyPath: m_CullingMode
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

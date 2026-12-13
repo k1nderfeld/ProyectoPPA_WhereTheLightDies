@@ -21,6 +21,18 @@ public class Municion : MonoBehaviour, IRecogible
     // Crea una caja de munición en el suelo (por ejemplo, al botarla del inventario)
     public static void CrearCaja(TipoMunicion tipo, int cantidad, Vector3 posicion)
     {
+        // Si existe el prefab con el modelo real de la caja (carpeta Resources), se usa ese
+        string nombrePrefab = tipo == TipoMunicion.Cargador ? "Municion/CajaCargadores" : "Municion/CajaCartuchos";
+        GameObject prefab = Resources.Load<GameObject>(nombrePrefab);
+        if (prefab != null)
+        {
+            GameObject real = Instantiate(prefab, posicion, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            real.GetComponent<Municion>().cantidad = cantidad;
+            real.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
+            return;
+        }
+
+        // Si no, una caja simple de color (como antes)
         GameObject caja = GameObject.CreatePrimitive(PrimitiveType.Cube);
         caja.name = tipo == TipoMunicion.Cargador ? "Cargadores" : "Cartuchos";
         caja.transform.position = posicion + Vector3.up * 0.06f;
@@ -34,6 +46,54 @@ public class Municion : MonoBehaviour, IRecogible
         Municion municion = caja.AddComponent<Municion>();
         municion.tipo = tipo;
         municion.cantidad = cantidad;
+        caja.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
+    }
+
+    // ---------- Recoger automático al pasar por encima (sin apretar E) ----------
+    // En la oscuridad cuesta ver las cajas: basta con caminar sobre ellas.
+    // Si la caja aparece encima del jugador (por ejemplo, al botarla del inventario), no se recoge
+    // hasta que el jugador se aleje y vuelva a pasar (si no, se recogería al instante).
+    float nacimiento;
+    bool bloqueada;
+
+    void Start()
+    {
+        nacimiento = Time.time;
+    }
+
+    void OnTriggerEnter(Collider otro)
+    {
+        if (otro.GetComponent<Protagonista>() == null) return;
+        if (Time.time - nacimiento < 0.3f) bloqueada = true; // nació encima del jugador
+        else RecogerSola(otro);
+    }
+
+    void OnTriggerStay(Collider otro)
+    {
+        if (!bloqueada) RecogerSola(otro); // por si se libera espacio en el inventario estando encima
+    }
+
+    void OnTriggerExit(Collider otro)
+    {
+        if (otro.GetComponent<Protagonista>() != null) bloqueada = false;
+    }
+
+    void RecogerSola(Collider otro)
+    {
+        Protagonista protagonista = otro.GetComponent<Protagonista>();
+        if (protagonista == null || cantidad <= 0) return;
+        int antes = cantidad;
+        Recoger(protagonista);
+        if (cantidad < antes)
+        {
+            int recogidos = antes - cantidad;
+            string nombre;
+            if (tipo == TipoMunicion.Cargador) nombre = recogidos > 1 ? " cargadores" : " cargador";
+            else nombre = recogidos > 1 ? " cartuchos" : " cartucho";
+            protagonista.MostrarMensaje("+" + recogidos + nombre);
+            SonidosJugador sonidos = protagonista.GetComponent<SonidosJugador>();
+            if (sonidos != null) sonidos.Recoger();
+        }
     }
 
     public bool Recoger(Protagonista protagonista)

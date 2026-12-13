@@ -14,7 +14,7 @@ public class Escopeta : Arma
         rango = 15f;
         cantidadRayosAtaque = 8;
         cadencia = 1f;
-        tiempoRecarga = 2.5f;
+        tiempoRecarga = 1.6f;
         municionPorCarga = 6;
         municionActual = 6;
         slotsInventario = 2;
