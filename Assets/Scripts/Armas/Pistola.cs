@@ -9,10 +9,10 @@ public class Pistola : Arma
         danioPorRayo = 20f;
         rango = 40f;
         cantidadRayosAtaque = 1;
-        cadencia = 3f;
-        tiempoRecarga = 1.5f;
-        municionPorCarga = 6;
-        municionActual = 6;
+        cadencia = 4.5f;   // disparos por segundo
+        tiempoRecarga = 1.3f;
+        municionPorCarga = 10;
+        municionActual = 10;
         slotsInventario = 1;
         tipoMunicion = TipoMunicion.Cargador;
         posicionEnMano = new Vector3(0.2f, -0.2f, 0.45f);

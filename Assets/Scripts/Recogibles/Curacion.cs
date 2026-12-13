@@ -11,6 +11,15 @@ public class Curacion : MonoBehaviour
     // Crea un botiquín en el suelo (lo usa Enemigo al morir)
     public static void Crear(Vector3 posicion)
     {
+        // Si existe el prefab con el modelo del botiquín (carpeta Resources), se usa ese
+        GameObject prefab = Resources.Load<GameObject>("Botiquin");
+        if (prefab != null)
+        {
+            GameObject real = Instantiate(prefab, posicion, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            real.AddComponent<DesaparecerConParpadeo>().vida = 90f;
+            return;
+        }
+
         GameObject botiquin = GameObject.CreatePrimitive(PrimitiveType.Cube);
         botiquin.name = "Botiquin";
         botiquin.transform.position = posicion + Vector3.up * 0.25f;
@@ -18,7 +27,7 @@ public class Curacion : MonoBehaviour
         botiquin.GetComponent<BoxCollider>().isTrigger = true;
         botiquin.GetComponent<Renderer>().material.color = new Color(0.9f, 0.9f, 0.9f);
         botiquin.AddComponent<Curacion>();
-        Destroy(botiquin, 30f); // si nadie lo recoge, desaparece
+        botiquin.AddComponent<DesaparecerConParpadeo>().vida = 90f; // si nadie lo recoge, desaparece (parpadea antes)
     }
 
     void Update()

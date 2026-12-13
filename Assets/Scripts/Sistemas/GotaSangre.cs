@@ -1,15 +1,15 @@
 using UnityEngine;
 
-// Cada gota de sangre se borra sola después de un rato (la crea Sangre.cs)
+// Cada gota de sangre se apaga sola después de un rato (la crea y la reutiliza Sangre.cs)
 public class GotaSangre : MonoBehaviour
 {
-    void Start()
+    void OnEnable()
     {
-        Destroy(gameObject, Random.Range(1.5f, 3f));
+        Invoke(nameof(Apagar), Random.Range(1.5f, 3f));
     }
 
-    void OnDestroy()
+    void Apagar()
     {
-        Sangre.GotaDestruida();
+        gameObject.SetActive(false); // queda guardada para la próxima salpicadura
     }
 }

@@ -34,3 +34,30 @@ Los sonidos del menú son originales y no tienen restricciones de uso. Están pe
 |---|---|
 | Fuente por defecto de la interfaz (`LegacyRuntime`) | Incluida en el editor de Unity |
 | Imágenes de sliders y casillas de la interfaz (`UI/Skin`) | Incluidas en el editor de Unity |
+
+## Texturas y modelos del ambiente (CC0)
+
+Licencia **CC0 (dominio público)**: se pueden usar libremente, sin pedir permiso ni dar crédito. Igual se dejan anotados.
+
+| Recurso | Autor | Fuente | Ubicación |
+|---|---|---|---|
+| Texturas Concrete031, Concrete034, PaintedPlaster017, Bricks076C, Metal046B, Rust007, Asphalt025C (1K) | ambientCG | https://ambientcg.com | `Assets/Arte/Ambiente/Texturas/` |
+| Modelos Barrel_01, barrel_03, cardboard_box_01, Shelf_01, WoodenTable_03, hanging_industrial_lamp, ammo_box, drawer_cabinet (1K) | Poly Haven | https://polyhaven.com | `Assets/Arte/Ambiente/Modelos/` |
+
+## Fuente de los textos en las paredes
+
+| Recurso | Autor | Licencia | Ubicación |
+|---|---|---|---|
+| Fuente "Special Elite" (`SpecialElite-Regular.ttf`) | Astigmatic (Brian J. Bonislawsky), vía Google Fonts | Apache 2.0 (uso libre, incluso comercial) | `Assets/Arte/Fuentes/` |
+
+## Botiquín
+
+| Recurso | Autor | Licencia | Ubicación |
+|---|---|---|---|
+| Modelo "First Aid Kit 3D" | GGBotNet, vía OpenGameArt (https://opengameart.org/content/first-aid-kit-3d) | CC0 (dominio público) | `Assets/Arte/Modelos/Botiquin/` |
+
+## Sangre
+
+| Recurso | Autor | Licencia | Ubicación |
+|---|---|---|---|
+| Textura "Blood Splatter" (recortada en 4 manchas para los charcos) | ExileGL, vía OpenGameArt (https://opengameart.org/content/blood-splatter) | CC0 (dominio público) | `Assets/Arte/Texturas/Sangre/` |

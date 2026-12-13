@@ -27,7 +27,7 @@ public class AvisoRecoger : MonoBehaviour
         if (protagonista.Mensaje != null)
             texto.text = protagonista.Mensaje;
         else if (protagonista.RecogibleCercano != null)
-            texto.text = "E  " + protagonista.RecogibleCercano.Descripcion;
+            texto.text = Controles.BotonRecoger() + "  " + protagonista.RecogibleCercano.Descripcion;
         else
             texto.text = "";
     }
