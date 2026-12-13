@@ -130,8 +130,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemigoTerrestre
   salud: 50
-  rangoDeteccion: 15
-  rangoAtaque: 1.5
+  rangoDeteccion: 0
+  rangoAtaque: 1.8
   danio: 34
   tiempoEntreAtaques: 1
   tiempoMemoria: 3
@@ -140,6 +140,8 @@ MonoBehaviour:
   colorAtaque: {r: 1, g: 0, b: 0, a: 1}
   probMunicion: 0.55
   probCuracion: 0.15
+  reciclable: 0
+  origen: {fileID: 0}
   velocidadPatrulla: 1.5
   velocidadPersecucion: 2.5
   distanciaParaDetenerse: 1.2
