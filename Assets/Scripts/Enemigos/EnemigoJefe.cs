@@ -174,6 +174,7 @@ public class EnemigoJefe : Enemigo
 
     void GolpearConSprint()
     {
+        Debug.Log("[JEFE] GOLPE SPRINT, vida jugador antes del golpe");
         protagonista.RecibirDanio(danioSprint);
 
         Vector3 empuje = AlJugadorPlano().normalized + Vector3.up * 0.3f;
@@ -184,6 +185,15 @@ public class EnemigoJefe : Enemigo
         Detener();
         estado = Estado.Normal;
         tiempoDesdeSprint = 0f;
+    }
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawRay(transform.position + Vector3.up, transform.forward * 3f);
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, radioImpactoSprint);
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(transform.position, distanciaParaDetenerse);
     }
 
     void Fallar()
