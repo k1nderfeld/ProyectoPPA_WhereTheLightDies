@@ -17,6 +17,9 @@ public class NivelManager : MonoBehaviour
     [SerializeField] private float profundidadPorNivel = 40f;
     [SerializeField] private float duracionFundido = 0.8f;
     [SerializeField] private float duracionTitulo = 1.6f;
+    [SerializeField] private string prefabJefe = "Jefe";
+    [SerializeField] private float esperaVictoria = 3f;
+    [SerializeField] private float intervaloSuministros = 30f;
 
     const float AlturaPuntoAparicion = 1.033f;
 
@@ -40,11 +43,24 @@ public class NivelManager : MonoBehaviour
         public Color niebla;
         public float densidadNiebla;
         public Color ambiente;
+        public bool tieneJefe;
+        public Vector3 puntoJefe;
+        public float entradaArena;
+        public Vector3 puertaArena;
+        public Vector3 tamanoPuerta;
+        public Vector3[] suministros;
     }
 
     Protagonista protagonista;
     GestorOleadas oleadas;
     SalidaNivel salida;
+    PantallaFinal pantallaFinal;
+    EnemigoJefe jefe;
+    bool jefeAparecido;
+    bool victoriaPendiente;
+    float proximoSuministro;
+    int suministrosEntregados;
+    Material materialParedNivel;
     GameObject plantillaMensaje;
     GameObject nivelConstruido;
     Transform raiz;
@@ -82,6 +98,7 @@ public class NivelManager : MonoBehaviour
         protagonista = FindAnyObjectByType<Protagonista>();
         salida = FindAnyObjectByType<SalidaNivel>();
         oleadas = salida.oleadas != null ? salida.oleadas : FindAnyObjectByType<GestorOleadas>();
+        pantallaFinal = FindAnyObjectByType<PantallaFinal>();
 
         MensajePared mensaje = FindAnyObjectByType<MensajePared>();
         if (mensaje != null) plantillaMensaje = mensaje.gameObject;
@@ -100,6 +117,73 @@ public class NivelManager : MonoBehaviour
     void OnDestroy()
     {
         if (Instancia == this) Instancia = null;
+    }
+
+    void Update()
+    {
+        if (diseno == null || !diseno.tieneJefe || EnTransicion || victoriaPendiente) return;
+        if (protagonista == null || protagonista.EstaMuerto) return;
+
+        if (!jefeAparecido)
+        {
+            if (raiz.InverseTransformPoint(protagonista.transform.position).z > diseno.entradaArena) AparecerJefe();
+            return;
+        }
+
+        if (jefe == null || jefe.EstaMuerto)
+        {
+            StartCoroutine(Victoria());
+            return;
+        }
+
+        if (Time.time >= proximoSuministro) EntregarSuministro();
+    }
+
+    void AparecerJefe()
+    {
+        jefeAparecido = true;
+
+        GameObject prefab = Resources.Load<GameObject>(prefabJefe);
+        if (prefab == null)
+        {
+            salida.gameObject.SetActive(true);
+            victoriaPendiente = true;
+            return;
+        }
+
+        GameObject objeto = Instantiate(prefab, raiz.TransformPoint(diseno.puntoJefe), raiz.rotation * Quaternion.Euler(0f, 180f, 0f), raiz);
+        objeto.name = "Jefe";
+        jefe = objeto.GetComponent<EnemigoJefe>();
+
+        Bloque("Puerta_Arena", diseno.puertaArena, diseno.tamanoPuerta, materialParedNivel);
+        MusicaFondo.EnCombate = true;
+        EfectosCamara.Sacudir(0.6f);
+        protagonista.MostrarMensaje("Algo despierta en el fondo del pozo...");
+
+        suministrosEntregados = 0;
+        EntregarSuministro();
+        EntregarSuministro();
+    }
+
+    void EntregarSuministro()
+    {
+        proximoSuministro = Time.time + intervaloSuministros;
+        if (diseno.suministros == null || diseno.suministros.Length == 0) return;
+
+        Vector3 posicion = raiz.TransformPoint(diseno.suministros[suministrosEntregados % diseno.suministros.Length]);
+        TipoMunicion tipo = suministrosEntregados % 2 == 0 ? TipoMunicion.Cargador : TipoMunicion.Cartucho;
+        Municion.CrearCaja(tipo, tipo == TipoMunicion.Cargador ? 2 : 6, posicion);
+        if (suministrosEntregados % 3 == 2) Curacion.Crear(posicion + Vector3.right);
+        suministrosEntregados++;
+    }
+
+    IEnumerator Victoria()
+    {
+        victoriaPendiente = true;
+        MusicaFondo.EnCombate = false;
+        protagonista.MostrarMensaje("El pozo queda en silencio.");
+        yield return new WaitForSeconds(esperaVictoria);
+        if (pantallaFinal != null) pantallaFinal.Ganar();
     }
 
     public void CargarSiguiente()
@@ -148,6 +232,7 @@ public class NivelManager : MonoBehaviour
         salida.transform.SetParent(raiz, false);
         salida.transform.localPosition = diseno.salida;
         salida.transform.localRotation = Quaternion.identity;
+        salida.gameObject.SetActive(!diseno.tieneJefe);
 
         MoverJugador(raiz.TransformPoint(diseno.inicio));
         ConfigurarOleadas();
@@ -257,6 +342,7 @@ public class NivelManager : MonoBehaviour
         const float altoPasillo = 3f;
         Material piso = Colorear(materialPiso, new Color(0.5f, 0.32f, 0.3f));
         Material pared = Colorear(materialPared, new Color(0.55f, 0.33f, 0.3f));
+        materialParedNivel = pared;
         Material techo = Colorear(materialTecho, new Color(0.35f, 0.22f, 0.2f));
         Material mueble = Colorear(materialMueble, new Color(0.45f, 0.28f, 0.25f));
 
@@ -265,6 +351,18 @@ public class NivelManager : MonoBehaviour
         diseno.inicio = new Vector3(0f, 0.05f, -28f);
         diseno.salida = new Vector3(0f, 1.25f, 13.3f);
         diseno.oleadas = 0;
+        diseno.tieneJefe = true;
+        diseno.puntoJefe = new Vector3(0f, 0.55f, 6f);
+        diseno.entradaArena = -12f;
+        diseno.puertaArena = new Vector3(0f, altoPasillo * 0.5f, -14f);
+        diseno.tamanoPuerta = new Vector3(4f, altoPasillo, 0.3f);
+        diseno.suministros = new[]
+        {
+            new Vector3(-11f, 0.05f, -11f),
+            new Vector3(11f, 0.05f, -11f),
+            new Vector3(-11f, 0.05f, 11f),
+            new Vector3(11f, 0.05f, 11f)
+        };
         diseno.niebla = new Color(0.07f, 0.005f, 0.005f);
         diseno.densidadNiebla = 0.06f;
         diseno.ambiente = new Color(0.12f, 0.07f, 0.07f);
@@ -292,9 +390,6 @@ public class NivelManager : MonoBehaviour
 
         Bloque("Altar", new Vector3(0f, 0.25f, 6f), new Vector3(6f, 0.5f, 4f), mueble);
         Bloque("Restos_Altar", new Vector3(0f, 0.6f, 6f), new Vector3(2.2f, 0.2f, 1.2f), materialCarne);
-        GameObject puntoJefe = new GameObject("Punto_Jefe");
-        puntoJefe.transform.SetParent(raiz, false);
-        puntoJefe.transform.localPosition = new Vector3(0f, 0.5f, 6f);
 
         Saco(-1.4f, -24f, altoPasillo, 0.3f);
         Saco(-5f, -10f, alto, 2.2f);
