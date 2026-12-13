@@ -1,422 +1,137 @@
-
 using UnityEngine;
-using UnityEngine.AI;
 
+// Enemigo que vuela (el "EnemigoVolador" del diagrama de clases).
+// - Flota a cierta altura sobre el jugador, subiendo y bajando un poco.
+// - Se mantiene a distancia y dispara proyectiles.
+// - Cada cierto tiempo se lanza en picada contra el jugador para golpearlo.
+// Se mueve con un Rigidbody sin gravedad, así choca con paredes y pilares.
 public class EnemigoVolador : Enemigo
 {
-    enum Estado
-    {
-        Paneando,
-        Saltando,
-        Persiguiendo,
-        Regresando
-    }
+    [Header("Vuelo")]
+    [SerializeField] private float velocidad = 2.7f;      // más lento que el jugador caminando (3)
+    [SerializeField] private float alturaSobreJugador = 2.5f;  // a qué altura flota
+    [SerializeField] private float distanciaPreferida = 7f;    // distancia a la que dispara
 
-    [Header("Vision")]
-    [SerializeField] private Transform ojos;
-    [SerializeField] private float separacionRayos = 10f;
+    [Header("Disparo")]
+    [SerializeField] private GameObject prefabProyectil;       // si está vacío, crea una esfera simple
+    [SerializeField] private float tiempoEntreDisparos = 2f;
+    [SerializeField] private float danioProyectil = 15f;
 
-    [Header("Paneo")]
-    [SerializeField] private float anguloPaneo = 60f;
-    [SerializeField] private float velocidadPaneo = 30f;
-    [SerializeField] private float pausaExtremo = 1f;
-
-    [Header("Salto")]
-    [SerializeField] private float tiempoAviso = 0.4f;
-    [SerializeField] private float velocidadSalto = 14f;
-    [SerializeField] private float distanciaMas = 2f;
-    [SerializeField] private float tiempoMaximoSalto = 1.5f;
-
-    [Header("Persecucion")]
-    [SerializeField] private float velocidadVuelo = 3.5f;
-    [SerializeField] private float distanciaParaDetenerse = 1.2f;
-    [SerializeField] private float alturaObjetivo = 1f;
-
-    [Header("Regreso")]
-    [SerializeField] private Transform puntoPared;
-    [SerializeField] private float velocidadRegreso = 4f;
-    [SerializeField] private float distanciaLlegada = 0.3f;
-
-    [Header("Aleteo")]
-    [SerializeField] private Transform modelo;
-    [SerializeField] private float amplitudAleteo = 0.3f;
-    [SerializeField] private float frecuenciaAleteo = 3f;
+    [Header("Picada")]
+    [SerializeField] private float tiempoEntrePicadas = 6f;
+    [SerializeField] private float velocidadPicada = 6.5f; // si el jugador se mueve, la picada se puede esquivar
+    [SerializeField] private float duracionPicada = 1.2f;
 
     Rigidbody rb;
-    Estado estado;
-
-    Vector3 posicionInicial;
-    Quaternion rotacionInicial;
-
-    Vector3 posicionModelo;
-    Vector3 escalaModelo;
-
-    Vector3 puntoImpacto;
-
-    float anguloActual;
-    float temporizador;
-
-    int sentido = 1;
-
-    bool preparandoSalto;
-    bool regresandoAPared;
+    float contadorDisparo;
+    float contadorPicada;
+    float finPicada;
+    Vector3 puntoInicial;
+    AnimacionOjo animacion;   // el cuerpo de carne (aleteo, tentáculos y brillo del iris)
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
-
-        if (rb == null)
-            rb = gameObject.AddComponent<Rigidbody>();
-
-        NavMeshAgent agente = GetComponent<NavMeshAgent>();
-
-        if (agente != null)
-            agente.enabled = false;
+        if (rb == null) rb = gameObject.AddComponent<Rigidbody>();
+        rb.useGravity = false;
+        rb.freezeRotation = true;
+        animacion = GetComponent<AnimacionOjo>();
     }
 
     protected override void Start()
     {
         base.Start();
+        puntoInicial = transform.position;
+        contadorDisparo = Random.Range(0f, tiempoEntreDisparos);   // que no disparen todos juntos
+        contadorPicada = Random.Range(0f, tiempoEntrePicadas * 0.5f);
+    }
 
+    public override void Reiniciar(Vector3 posicion, Quaternion giro)
+    {
+        base.Reiniciar(posicion, giro);
+        puntoInicial = posicion;
         rb.useGravity = false;
-        rb.freezeRotation = true;
-        rb.isKinematic = true;
-
-        posicionInicial = transform.position;
-        rotacionInicial = transform.rotation;
-
-        if (modelo != null)
-        {
-            posicionModelo = modelo.localPosition;
-            escalaModelo = modelo.localScale;
-        }
-
-        estado = Estado.Paneando;
+        finPicada = 0f;
     }
 
-    protected override void Update()
-    {
-        base.Update();
-
-        // Movimiento suave arriba y abajo.
-        if (modelo != null)
-        {
-            if (estado == Estado.Saltando && !preparandoSalto ||
-                estado == Estado.Persiguiendo ||
-                estado == Estado.Regresando)
-            {
-                float altura = Mathf.Sin(Time.time * frecuenciaAleteo)
-                    * amplitudAleteo;
-
-                modelo.localPosition = posicionModelo + Vector3.up * altura;
-            }
-            else
-            {
-                modelo.localPosition = posicionModelo;
-            }
-        }
-    }
-
-    // --------------------------------
-    // DETECCION: SOLO DOS RAYCASTS
-    // --------------------------------
-
-    protected override bool VeAlJugador()
-    {
-        Vector3 origen = ojos != null
-            ? ojos.position
-            : transform.position + Vector3.up;
-
-        bool detectado = false;
-
-        for (int i = -1; i <= 1; i += 2)
-        {
-            Vector3 direccion = Quaternion.Euler(
-                0f,
-                i * separacionRayos,
-                0f
-            ) * transform.forward;
-
-            RaycastHit golpe;
-
-            Color color = Color.green;
-            float distancia = rangoDeteccion;
-
-            if (Physics.Raycast(
-                origen,
-                direccion,
-                out golpe,
-                rangoDeteccion,
-                ~0,
-                QueryTriggerInteraction.Ignore))
-            {
-                distancia = golpe.distance;
-
-                Protagonista objetivo =
-                    golpe.collider.GetComponentInParent<Protagonista>();
-
-                if (objetivo == protagonista)
-                {
-                    color = Color.yellow;
-                    detectado = true;
-                }
-                else
-                {
-                    color = Color.red;
-                }
-            }
-
-            Debug.DrawRay(
-                origen,
-                direccion * distancia,
-                color
-            );
-        }
-
-        return detectado;
-    }
-
-    // El volador no escucha: solamente ve.
-    protected override bool OyeAlJugador()
-    {
-        return false;
-    }
-
-    // --------------------------------
-    // PANEAR
-    // --------------------------------
-
+    // Sin el jugador a la vista: flota en su lugar subiendo y bajando
     protected override void Patrullar()
     {
-        switch (estado)
-        {
-            case Estado.Paneando:
-                Panear();
-                break;
-
-            case Estado.Saltando:
-                Saltar();
-                break;
-
-            case Estado.Persiguiendo:
-                // Se terminó el tiempo de memoria de la clase base.
-                OlvidarJugador();
-                estado = Estado.Regresando;
-                regresandoAPared = false;
-                break;
-
-            case Estado.Regresando:
-                Regresar();
-                break;
-        }
+        Vector3 objetivo = puntoInicial + Vector3.up * Mathf.Sin(Time.time * 2f) * 0.4f;
+        rb.linearVelocity = (objetivo - transform.position) * 2f;
+        transform.Rotate(0f, 30f * Time.deltaTime, 0f);
     }
-
-    void Panear()
-    {
-        if (temporizador > 0f)
-        {
-            temporizador -= Time.deltaTime;
-            return;
-        }
-
-        anguloActual += sentido * velocidadPaneo * Time.deltaTime;
-
-        if (Mathf.Abs(anguloActual) >= anguloPaneo)
-        {
-            anguloActual = Mathf.Clamp(
-                anguloActual,
-                -anguloPaneo,
-                anguloPaneo
-            );
-
-            sentido *= -1;
-            temporizador = pausaExtremo;
-        }
-
-        transform.rotation = rotacionInicial *
-            Quaternion.Euler(0f, anguloActual, 0f);
-    }
-
-    // --------------------------------
-    // SALTAR
-    // --------------------------------
 
     protected override void Perseguir()
     {
-        if (estado == Estado.Paneando || estado == Estado.Regresando)
+        Vector3 cabezaJugador = jugador.position + Vector3.up * 1.5f;
+        MirarHacia(cabezaJugador);
+
+        // En picada: va directo al jugador muy rápido (el golpe lo hace Atacar() de la clase base)
+        if (Time.time < finPicada)
         {
-            estado = Estado.Saltando;
-            preparandoSalto = true;
-            temporizador = tiempoAviso;
-
-            regresandoAPared = false;
-
-            rb.isKinematic = true;
-            rb.linearVelocity = Vector3.zero;
-
+            rb.linearVelocity = (cabezaJugador - transform.position).normalized * velocidadPicada;
             return;
         }
 
-        if (estado == Estado.Saltando)
-            Saltar();
+        // Busca un punto a "distanciaPreferida" del jugador, flotando por encima de él
+        Vector3 desdeJugador = transform.position - jugador.position;
+        desdeJugador.y = 0f;
+        if (desdeJugador.magnitude < 0.1f) desdeJugador = transform.forward;
+        Vector3 objetivo = jugador.position + desdeJugador.normalized * distanciaPreferida;
+        objetivo.y = jugador.position.y + alturaSobreJugador + Mathf.Sin(Time.time * 2f) * 0.4f;
 
-        else if (estado == Estado.Persiguiendo)
-            PerseguirJugador();
-    }
+        Vector3 hacia = objetivo - transform.position;
+        rb.linearVelocity = Vector3.ClampMagnitude(hacia * 2f, velocidad);
 
-    void Saltar()
-    {
-        // Preparacion.
-        if (preparandoSalto)
+        // Disparo cada cierto tiempo, solo si no hay una pared en medio
+        contadorDisparo += Time.deltaTime;
+        // El último 0,7 s antes de disparar el iris se enciende (aviso para el jugador)
+        if (animacion != null)
+            animacion.Cargando(Mathf.InverseLerp(tiempoEntreDisparos - 0.7f, tiempoEntreDisparos, contadorDisparo));
+        if (contadorDisparo >= tiempoEntreDisparos && LoVeDirecto(cabezaJugador))
         {
-            temporizador -= Time.deltaTime;
-
-            if (jugador != null)
-                Mirar(jugador.position);
-
-            if (modelo != null)
-            {
-                float avance = 1f - Mathf.Clamp01(
-                    temporizador / tiempoAviso
-                );
-
-                float compresion = Mathf.Lerp(1f, 0.6f, avance);
-
-                modelo.localScale = new Vector3(
-                    escalaModelo.x,
-                    escalaModelo.y * compresion,
-                    escalaModelo.z
-                );
-            }
-
-            if (temporizador <= 0f)
-            {
-                if (jugador == null)
-                {
-                    estado = Estado.Persiguiendo;
-                    preparandoSalto = false;
-                    return;
-                }
-
-                Vector3 pecho = jugador.position +
-                    Vector3.up * alturaObjetivo;
-
-                Vector3 direccion = (pecho - transform.position).normalized;
-
-                puntoImpacto = pecho + direccion * distanciaMas;
-
-                preparandoSalto = false;
-                temporizador = 0f;
-
-                rb.isKinematic = false;
-
-                if (modelo != null)
-                    modelo.localScale = escalaModelo;
-            }
-
-            return;
+            contadorDisparo = 0f;
+            Disparar(cabezaJugador);
         }
 
-        // Vuelo del salto.
-        temporizador += Time.deltaTime;
-
-        Vector3 direccionSalto = puntoImpacto - transform.position;
-
-        bool llego = direccionSalto.magnitude <= 0.5f;
-
-        bool impacto = jugador != null &&
-            Vector3.Distance(transform.position, jugador.position)
-            <= rangoAtaque;
-
-        if (llego || impacto || temporizador >= tiempoMaximoSalto)
+        // De vez en cuando se lanza en picada
+        contadorPicada += Time.deltaTime;
+        if (contadorPicada >= tiempoEntrePicadas)
         {
-            rb.linearVelocity = Vector3.zero;
-            estado = Estado.Persiguiendo;
-            return;
+            contadorPicada = 0f;
+            finPicada = Time.time + duracionPicada;
         }
-
-        rb.linearVelocity = direccionSalto.normalized * velocidadSalto;
     }
 
-    // --------------------------------
-    // PERSEGUIR
-    // --------------------------------
-
-    void PerseguirJugador()
-    {
-        Vector3 objetivo;
-
-        if (VeAlJugadorAhora && jugador != null)
-            objetivo = jugador.position + Vector3.up * alturaObjetivo;
-        else
-            objetivo = UltimaPosicionVista + Vector3.up * alturaObjetivo;
-
-        Mirar(objetivo);
-
-        Vector3 direccion = objetivo - transform.position;
-
-        if (direccion.magnitude <= distanciaParaDetenerse)
-            rb.linearVelocity = Vector3.zero;
-        else
-            rb.linearVelocity = direccion.normalized * velocidadVuelo;
-    }
-
-    // --------------------------------
-    // REGRESAR A LA PARED
-    // --------------------------------
-
-    void Regresar()
-    {
-        Vector3 objetivo;
-
-        if (puntoPared != null && !regresandoAPared)
-            objetivo = puntoPared.position;
-        else
-        {
-            regresandoAPared = true;
-            objetivo = posicionInicial;
-        }
-
-        Vector3 direccion = objetivo - transform.position;
-
-        if (direccion.magnitude <= distanciaLlegada)
-        {
-            rb.linearVelocity = Vector3.zero;
-
-            if (!regresandoAPared)
-            {
-                regresandoAPared = true;
-                return;
-            }
-
-            transform.position = posicionInicial;
-            transform.rotation = rotacionInicial;
-
-            anguloActual = 0f;
-            sentido = 1;
-            temporizador = 0f;
-
-            estado = Estado.Paneando;
-            rb.isKinematic = true;
-
-            return;
-        }
-
-        Mirar(objetivo);
-
-        rb.linearVelocity = direccion.normalized * velocidadRegreso;
-    }
-
-    // --------------------------------
-    // AUXILIAR
-    // --------------------------------
-
-    void Mirar(Vector3 punto)
+    void MirarHacia(Vector3 punto)
     {
         Vector3 direccion = punto - transform.position;
-        direccion.y = 0f;
-
         if (direccion.sqrMagnitude > 0.01f)
-            transform.rotation = Quaternion.LookRotation(direccion);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direccion), 6f * Time.deltaTime);
+    }
+
+    // ¿Hay línea directa (sin paredes) hasta el jugador?
+    bool LoVeDirecto(Vector3 punto)
+    {
+        Vector3 direccion = punto - transform.position;
+        RaycastHit golpe;
+        if (Physics.Raycast(transform.position, direccion.normalized, out golpe, direccion.magnitude + 1f, ~4, QueryTriggerInteraction.Ignore))
+            return golpe.transform == jugador;
+        return false;
+    }
+
+    void Disparar(Vector3 punto)
+    {
+        Vector3 salida = transform.position + transform.forward * 0.6f;
+        Quaternion giro = Quaternion.LookRotation(punto - salida);
+        GameObject bala;
+        if (prefabProyectil != null)
+            bala = Instantiate(prefabProyectil, salida, giro);
+        else
+            bala = Proyectil.Obtener(salida, giro); // reutiliza una bola apagada si hay
+
+        Proyectil proyectil = bala.GetComponent<Proyectil>();
+        if (proyectil != null) proyectil.danio = danioProyectil;
     }
 }

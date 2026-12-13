@@ -50,8 +50,7 @@ public class MenuPrincipal : MonoBehaviour
     void Update()
     {
         // Con Escape se vuelve desde opciones o créditos.
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame
-            && !panelPrincipal.activeSelf)
+        if (Controles.Volver() && !panelPrincipal.activeSelf) // Escape o Círculo
         {
             VolverAlMenu();
         }
@@ -98,6 +97,7 @@ public class MenuPrincipal : MonoBehaviour
     IEnumerator CargarJuego()
     {
         cargando = true;
+        PuntoDeControl.Borrar(); // partida nueva: se empieza desde el principio
         yield return Fundir(0f, 1f);
         SceneManager.LoadScene(escenaJuego);
     }

@@ -39,6 +39,7 @@ public class MenuInventario : MonoBehaviour
     public static bool EstaAbierto { get; private set; }
 
     int seleccionado;               // slot elegido (0 a 3)
+    Text textoAyuda;                // la línea de controles de abajo ("WASD Elegir ...")
 
     void Start()
     {
@@ -52,30 +53,34 @@ public class MenuInventario : MonoBehaviour
             botonesSlots[i].onClick.AddListener(() => AlHacerClic(indice));
         }
 
+        // Busca la línea de ayuda de controles para cambiarla según teclado o mando
+        foreach (Text t in panelInventario.GetComponentsInChildren<Text>(true))
+            if (t.text.StartsWith("FLECHAS")) textoAyuda = t;
+
         Cerrar(); // el juego empieza con el inventario cerrado
     }
 
     void Update()
     {
-        var teclado = Keyboard.current;
-        if (teclado == null) return;
-
-        if (teclado.tabKey.wasPressedThisFrame)
+        if (EstaAbierto && Controles.InventarioCerrar())
         {
-            if (EstaAbierto) Cerrar();
-            else if (Time.timeScale > 0f) Abrir(); // si el juego está en pausa, no se abre
+            Cerrar();
+            return;
+        }
+        if (!EstaAbierto && Controles.Inventario())
+        {
+            if (Time.timeScale > 0f) Abrir(); // si el juego está en pausa, no se abre
             return;
         }
 
         if (!EstaAbierto) return;
 
-        // Mover la selección por la grilla de slots
-        if (teclado.rightArrowKey.wasPressedThisFrame || teclado.dKey.wasPressedThisFrame) MoverSeleccion(1);
-        if (teclado.leftArrowKey.wasPressedThisFrame || teclado.aKey.wasPressedThisFrame) MoverSeleccion(-1);
-        if (teclado.downArrowKey.wasPressedThisFrame || teclado.sKey.wasPressedThisFrame) MoverSeleccion(Columnas);
-        if (teclado.upArrowKey.wasPressedThisFrame || teclado.wKey.wasPressedThisFrame) MoverSeleccion(-Columnas);
-        if (teclado.enterKey.wasPressedThisFrame) EquiparSeleccionada();
-        if (teclado.qKey.wasPressedThisFrame) BotarSeleccionado();
+        // Mover la selección por la grilla de slots (flechas, W A S D, cruceta o stick del mando)
+        Vector2Int direccion = Controles.NavegarMenu(true);
+        if (direccion.x != 0) MoverSeleccion(direccion.x);
+        if (direccion.y != 0) MoverSeleccion(-direccion.y * Columnas); // arriba en pantalla = fila anterior
+        if (Controles.InventarioEquipar()) EquiparSeleccionada();   // Enter o X
+        if (Controles.InventarioBotar()) BotarSeleccionado();       // Q o Cuadrado
     }
 
     // Bota lo que hay en el slot elegido (con la tecla Q): queda en el suelo frente al jugador
@@ -96,8 +101,10 @@ public class MenuInventario : MonoBehaviour
     // Equipa el arma del slot elegido (RF-11) y actualiza lo que se ve
     void EquiparSeleccionada()
     {
-        if (inventario.ObtenerSlot(seleccionado).Arma == null) return;
-        protagonista.EquiparArma(seleccionado);
+        int indice = seleccionado;
+        while (indice > 0 && inventario.ObtenerSlot(indice).Reservado) indice--; // espacio de un arma grande
+        if (inventario.ObtenerSlot(indice).Arma == null) return;
+        protagonista.EquiparArma(indice);
         ActualizarTextos();
         Seleccionar(seleccionado);
     }
@@ -105,9 +112,20 @@ public class MenuInventario : MonoBehaviour
     void Abrir()
     {
         EstaAbierto = true;
+        Controles.ReiniciarNavegacion(); // si venía caminando con W, la selección no salta
+        if (textoAyuda != null)
+            textoAyuda.text = Controles.UsandoMando
+                ? "CRUCETA  Elegir      X  Usar      CUADRADO  Botar      CÍRCULO  Cerrar"
+                : "WASD  Elegir      E / CLIC  Usar      Q  Botar      TAB  Cerrar";
         ActualizarTextos();
+        for (int i = 0; i < inventario.CantidadSlots; i++)
+            if (inventario.ObtenerSlot(i).Arma != null && inventario.ObtenerSlot(i).Arma == protagonista.ArmaEquipada)
+                seleccionado = i;
         Seleccionar(seleccionado);
         panelInventario.SetActive(true);
+        // Que el sistema de botones de Unity no tenga un slot elegido aparte del nuestro
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
         Sonar(sonidoAbrir);
         Time.timeScale = 0f;                       // detiene el juego
         Cursor.lockState = CursorLockMode.None;
@@ -188,6 +206,9 @@ public class MenuInventario : MonoBehaviour
         return "Vacío";
     }
 
+    // Nombre del botón según si se juega con teclado o con mando
+    string BotonEquipar() { return Controles.UsandoMando ? "X" : "E o CLIC"; }
+
     // Detalle para la barra inferior, por ejemplo "2 de 4 · para armas de cargador"
     string Detalle(Slot slot)
     {
@@ -200,12 +221,12 @@ public class MenuInventario : MonoBehaviour
                 string unidad = arma.tipoMunicion == TipoMunicion.Cargador ? " balas" : " cartuchos";
                 balas = arma.municionActual + " de " + arma.municionPorCarga + unidad;
             }
-            string estado = arma == protagonista.ArmaEquipada ? "Equipada" : "Clic: equipar";
-            return balas + "  ·  " + estado + "  ·  Q: botar";
+            string estado = arma == protagonista.ArmaEquipada ? "EN LA MANO" : BotonEquipar() + " para usarla";
+            return balas + "  ·  " + estado;
         }
-        if (slot.Reservado) return "Lo ocupa un arma grande  ·  Q: botar";
+        if (slot.Reservado) return "Lo ocupa la escopeta (arma grande)";
         if (slot.TieneMunicion)
-            return slot.Cantidad + " de " + Slot.Capacidad(slot.TipoMunicion) + "  ·  Q: botar";
+            return slot.Cantidad + " de " + Slot.Capacidad(slot.TipoMunicion) + "  ·  se usan al recargar";
         return "Espacio libre";
     }
 }

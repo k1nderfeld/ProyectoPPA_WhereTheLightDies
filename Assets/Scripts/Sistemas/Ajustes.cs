@@ -42,7 +42,7 @@ public static class Ajustes
     // Sensibilidad del mouse (se usará en el control del jugador): de 0.2 a 3
     public static float Sensibilidad
     {
-        get { return PlayerPrefs.GetFloat(ClaveSensibilidad, 1f); }
+        get { return PlayerPrefs.GetFloat(ClaveSensibilidad, 1.4f); }   // 1.4 si nunca se cambió
         set { PlayerPrefs.SetFloat(ClaveSensibilidad, value); }
     }
 
@@ -74,7 +74,7 @@ public static class Ajustes
         if (Calidad == 0)        // Baja
         {
             urp.renderScale = 0.7f;
-            urp.shadowDistance = 8f;
+            urp.shadowDistance = 0f;   // sin sombras: lo que más cuesta en un PC débil
         }
         else if (Calidad == 1)   // Media
         {

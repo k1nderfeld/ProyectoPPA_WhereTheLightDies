@@ -58,7 +58,7 @@ public class AnimacionArma : MonoBehaviour
 
         // 3) Inercia: el arma se atrasa un poco cuando se gira la vista
         Vector2 movimientoMouse = Vector2.zero;
-        if (Mouse.current != null) movimientoMouse = Mouse.current.delta.ReadValue();
+        movimientoMouse = Controles.MovimientoVista();
         float giroVertical = Mathf.Clamp(movimientoMouse.y * inercia, -inerciaMaxima, inerciaMaxima);
         float giroHorizontal = Mathf.Clamp(-movimientoMouse.x * inercia, -inerciaMaxima, inerciaMaxima);
 
