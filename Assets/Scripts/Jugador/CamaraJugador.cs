@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Mueve la vista con el mouse. Se agrega al objeto "Jugador".
+// Mueve la vista con el mouse o con el stick derecho del mando. Se agrega al objeto "Jugador".
 public class CamaraJugador : MonoBehaviour
 {
     public Transform camara;               // la cámara (hija del jugador)
@@ -19,11 +19,10 @@ public class CamaraJugador : MonoBehaviour
 
     void Update()
     {
-        if (Mouse.current == null) return;
         if (Time.timeScale == 0f) return; // en pausa, la cámara no se mueve
 
-        // Cuánto se movió el mouse en este cuadro
-        Vector2 movimiento = Mouse.current.delta.ReadValue() * gradosPorPixel * Ajustes.Sensibilidad;
+        // Cuánto girar en este cuadro: mouse o stick derecho del mando
+        Vector2 movimiento = Controles.Mirar(gradosPorPixel);
 
         // Izquierda y derecha: gira todo el cuerpo
         transform.Rotate(0f, movimiento.x, 0f);

@@ -4,8 +4,8 @@ Videojuego de horror psicológico en primera persona, ambientado en un sótano c
 
 Proyecto de la asignatura **Programación Avanzada**, Universidad Católica del Norte (2026).
 
-- **Nombre del juego:** por definir
-- **Versión actual:** `v0.1.0` (primera iteración)
+- **Nombre del juego:** Where the Light Dies
+- **Versión actual:** `v0.3.0` (sala 2 con enemigos voladores, guardado por sala y soporte completo de mando)
 - **Público objetivo:** 16 años o más, en PC con Windows
 
 ## Equipo Goty Devs

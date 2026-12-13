@@ -27,6 +27,11 @@ Lista de todos los scripts del proyecto, para qué sirve cada uno y dónde se us
 | `IRecogible` | `Scripts/Recogibles` | **Interfaz** de lo que se recoge con E: un texto para el aviso y el método `Recoger`. La implementan `Arma` y `Municion`. | Ningún objeto |
 | `Municion` | `Scripts/Recogibles` | Caja de cargadores o cartuchos en el suelo. Al recogerla guarda una unidad por vez con `Protagonista.RecogerMunicion`; lo que no cabe se queda en el suelo. `CrearCaja` crea una caja en el suelo (se usa al botar munición). | Cada caja de munición |
 | `AvisoRecoger` | `Scripts/Menu` | Muestra abajo "E  Recoger…" cuando hay algo cerca, o mensajes cortos como "No hay espacio en el inventario". No muestra salud, munición ni estamina (RF-08). | `Canvas_Avisos` |
+| `SecuenciaVinetas` | `Scripts/Vinetas` | Dirige la intro en viñetas: con cada clic pasa a la siguiente viñeta (las anteriores se quedan en su lugar). Al terminar o al saltar, hace un fundido a negro y carga `Sotano_Jugable`. | `Secuencia` |
+| `CamaraVinetas` | `Scripts/Vinetas` | Mueve la cámara de una viñeta a otra con un movimiento suave. En cada viñeta puede acercarse e inclinarse según su `PuntoCamara`. | `Camara` |
+| `Vineta` | `Scripts/Vinetas` | Una viñeta: su dibujo (`SpriteRenderer`), cómo aparece (Aparecer, Pop, Deslizar o Instantánea), sus sonidos con retraso y dónde se para la cámara. Encuentra sola sus adornos. | Cada `Vineta_XX` |
+| `AdornoVineta` | `Scripts/Vinetas` | Un signo, texto o luz de una viñeta. Aparece con retraso y su propio sonido, y después puede temblar, flotar, latir, parpadear o brillar. | Cada adorno (hijo de una viñeta) |
+| `SaltarVinetas` | `Scripts/Vinetas` | Botón "Saltar" de la intro (también con Escape): pasa directo al nivel. | `Boton_Saltar` |
 
 ## Comandos del menú Goty Devs
 
@@ -50,7 +55,7 @@ MenuPrincipal.unity
 
 1. Al abrir, `MenuPrincipal` muestra el cursor, deja visible solo `PanelPrincipal` y hace el fundido de negro a normal.
 2. `GestorAudioMenu` aplica los volúmenes guardados y empieza la música.
-3. Al pulsar **Jugar**, la pantalla se oscurece y se carga `Sotano_Jugable`.
+3. Al pulsar **Jugar**, la pantalla se oscurece y se carga `Vinetas_Intro` (la intro en viñetas), que al terminar carga `Sotano_Jugable`.
 4. Las opciones se guardan en `PlayerPrefs` a través de `Ajustes`; el resto del juego las lee desde ahí.
 
 ## Escenas de juego

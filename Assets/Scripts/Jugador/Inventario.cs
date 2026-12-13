@@ -33,6 +33,16 @@ public class Inventario : MonoBehaviour
         return slots[indice];
     }
 
+    // true si el jugador tiene guardada un arma que dispara este tipo de munición
+    // (sirve para que los enemigos no suelten cartuchos si todavía no hay escopeta)
+    public bool TieneArmaQueUsa(TipoMunicion tipo)
+    {
+        foreach (Slot slot in slots)
+            if (slot.Arma != null && slot.Arma.UsaMunicion && slot.Arma.tipoMunicion == tipo)
+                return true;
+        return false;
+    }
+
     // Guarda un arma. Si ocupa varios slots, usa slots vacíos seguidos: el primero guarda el arma
     // y los demás quedan reservados. Devuelve false si no hay espacio.
     public bool AgregarArma(Arma arma)
