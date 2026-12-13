@@ -4,6 +4,11 @@ using UnityEngine;
 // Clase "CuerpoACuerpo" del diagrama de clases. Se agrega al objeto de la palanca.
 public class CuerpoACuerpo : Arma
 {
+
+    [Header("Golpe en arco (pose de arranque; después vuelve sola al reposo)")]
+    public Vector3 desplazamientoGolpe = new Vector3(-0.1f, 0.05f, -0.12f);
+    public Vector3 giroGolpe = new Vector3(-50f, 30f, 0f);
+
     public override void ValoresIniciales()
     {
         danioPorRayo = 25f;
@@ -21,7 +26,7 @@ public class CuerpoACuerpo : Arma
     // La palanca no tiene retroceso: se levanta hacia un lado y vuelve bajando, como un golpe en arco
     protected override void Retroceso()
     {
-        transform.localPosition = posicionEnMano + new Vector3(-0.1f, 0.05f, 0.05f);
-        transform.localRotation = Quaternion.Euler(rotacionEnMano + new Vector3(50f, 30f, 0f));
+        transform.localPosition = posicionEnMano + desplazamientoGolpe;
+        transform.localRotation = Quaternion.Euler(rotacionEnMano + giroGolpe);
     }
 }
