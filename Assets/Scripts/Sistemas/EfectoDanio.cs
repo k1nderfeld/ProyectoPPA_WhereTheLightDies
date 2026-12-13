@@ -25,6 +25,17 @@ public class EfectoDanio : MonoBehaviour
         // así no se cambia el archivo PerfilSotano guardado en el proyecto
         Volume volumen = GetComponent<Volume>();
         volumen.profile.TryGet(out vineta);
+
+        // En calidad Baja se apagan los efectos más caros (la viñeta de daño se mantiene)
+        if (Ajustes.Calidad == 0)
+        {
+            Bloom brillo;
+            if (volumen.profile.TryGet(out brillo)) brillo.active = false;
+            ChromaticAberration aberracion;
+            if (volumen.profile.TryGet(out aberracion)) aberracion.active = false;
+            FilmGrain grano;
+            if (volumen.profile.TryGet(out grano)) grano.active = false;
+        }
         if (vineta != null)
         {
             vineta.color.Override(new Color(0.6f, 0f, 0f));

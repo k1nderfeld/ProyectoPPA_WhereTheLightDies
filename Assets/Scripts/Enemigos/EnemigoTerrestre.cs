@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 // Enemigo que camina por el suelo (basado en el de Pablo).
 // Patrulla eligiendo puntos al azar cerca de él y da la vuelta si choca con una pared.
@@ -6,7 +7,7 @@ using UnityEngine;
 public class EnemigoTerrestre : Enemigo
 {
     [SerializeField] private float velocidadPatrulla = 1.5f;
-    [SerializeField] private float velocidadPersecucion = 2.5f;
+    [SerializeField] private float velocidadPersecucion = 2.5f;  // más lento que el jugador caminando (3): solo alcanza al que se queda quieto
     [SerializeField] private float distanciaParaDetenerse = 1.2f; // menor que el rango de ataque
     [SerializeField] private float radioPatrulla = 10f;
     [SerializeField] private float tiempoDireccion = 4f;  // cada cuánto cambia de destino
@@ -36,6 +37,57 @@ public class EnemigoTerrestre : Enemigo
         rb.freezeRotation = true; // que no se caiga al chocar
         destino = transform.position;
         temporizador = tiempoDireccion;
+    }
+
+    public override void Reiniciar(Vector3 posicion, Quaternion giro)
+    {
+        base.Reiniciar(posicion, giro);
+        destino = posicion;
+        temporizador = tiempoDireccion;
+        esquinas = null;
+        tiempoQuieto = 0f;
+    }
+
+    // ---------- Camino por el mapa de navegación (NavMesh) ----------
+    // En vez de ir en línea recta (y chocar con paredes y pilares), calcula un camino que las rodea
+    // y va de esquina en esquina. El camino se recalcula cada 0,3 s porque el jugador se mueve.
+    // Si no hay mapa de navegación, va en línea recta como antes.
+    NavMeshPath camino;
+    Vector3[] esquinas;
+    int esquinaActual;
+    float proximoCalculo;
+
+    Vector3 SiguientePunto(Vector3 meta)
+    {
+        if (Time.time >= proximoCalculo)
+        {
+            proximoCalculo = Time.time + Random.Range(0.25f, 0.35f); // un poco de azar: no calculan todos a la vez
+            if (camino == null) camino = new NavMeshPath();
+            esquinas = null;
+
+            NavMeshHit desde, hasta;
+            if (NavMesh.SamplePosition(transform.position, out desde, 2f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(meta, out hasta, 3f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(desde.position, hasta.position, NavMesh.AllAreas, camino)
+                && camino.corners.Length > 1)
+            {
+                esquinas = camino.corners;
+                esquinaActual = 1;
+            }
+        }
+        if (esquinas == null) return meta;
+
+        // Si ya llegó a una esquina, pasa a la siguiente
+        while (esquinaActual < esquinas.Length - 1 && DistanciaPlana(esquinas[esquinaActual]) < 0.6f)
+            esquinaActual++;
+        return esquinas[esquinaActual];
+    }
+
+    float DistanciaPlana(Vector3 punto)
+    {
+        Vector3 d = punto - transform.position;
+        d.y = 0f;
+        return d.magnitude;
     }
 
     protected override void Update()
@@ -85,7 +137,8 @@ public class EnemigoTerrestre : Enemigo
         }
 
         // Si lo perdió de vista y se quedó atascado, se rinde y vuelve a patrullar
-        if (!VeAlJugadorAhora && EstaAtascado())
+        // (los de oleada nunca se rinden: siempre saben dónde está el jugador)
+        if (!EsCazador && !VeAlJugadorAhora && EstaAtascado())
         {
             OlvidarJugador();
             return;
@@ -99,13 +152,17 @@ public class EnemigoTerrestre : Enemigo
     // (45° y 90° a la derecha o a la izquierda) y toma la primera dirección libre.
     void MoverHacia(Vector3 punto, float velocidad)
     {
-        Vector3 direccion = punto - transform.position;
-        direccion.y = 0f;
-        if (direccion.magnitude < 0.3f) // ya llegó
+        if (DistanciaPlana(punto) < 0.3f) // ya llegó
         {
             rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
             return;
         }
+
+        // Va hacia la siguiente esquina del camino (rodeando paredes), no en línea recta
+        Vector3 direccion = SiguientePunto(punto) - transform.position;
+        direccion.y = 0f;
+        if (direccion.sqrMagnitude < 0.0001f) direccion = punto - transform.position;
+        direccion.y = 0f;
         direccion.Normalize();
 
         if (HayObstaculo(direccion))

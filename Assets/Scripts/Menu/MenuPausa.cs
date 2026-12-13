@@ -34,7 +34,21 @@ public class MenuPausa : MonoBehaviour
         if (MenuInventario.EstaAbierto) return; // con el inventario abierto no se pausa
         if (PantallaFinal.Terminado) return;    // tampoco en la pantalla de derrota o victoria
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        // Círculo vuelve desde las opciones a la pausa
+        if (panelOpciones != null && panelOpciones.activeSelf && Controles.Volver())
+        {
+            CerrarOpciones();
+            return;
+        }
+
+        // Círculo en la pausa la cierra (vuelve al juego)
+        if (enPausa && Controles.Volver() && (panelOpciones == null || !panelOpciones.activeSelf))
+        {
+            Reanudar();
+            return;
+        }
+
+        if (Controles.Pausa()) // Escape u Options
         {
             // Escape en las opciones vuelve a la pausa; si no, pausa o reanuda
             if (panelOpciones != null && panelOpciones.activeSelf) CerrarOpciones();

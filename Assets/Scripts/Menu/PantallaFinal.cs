@@ -53,6 +53,7 @@ public class PantallaFinal : MonoBehaviour
     public void Ganar()
     {
         if (Terminado || protagonista.EstaMuerto) return;
+        PuntoDeControl.Borrar(); // si gana y reintenta, empieza de cero
         Mostrar(panelVictoria);
     }
 

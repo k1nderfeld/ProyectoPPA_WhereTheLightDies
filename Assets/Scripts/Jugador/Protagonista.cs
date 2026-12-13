@@ -65,6 +65,7 @@ public class Protagonista : MonoBehaviour
         controlador = GetComponent<CharacterController>();
         if (inventario == null) inventario = GetComponent<Inventario>();
         saludActual = saludMaxima;
+        EfectosMando.Iniciar(); // vibración y luz del mando (si hay uno conectado)
         estaminaActual = estaminaMaxima;
         estaminaAgotada = false;
     }
@@ -93,11 +94,36 @@ public class Protagonista : MonoBehaviour
 
         BuscarRecogibleCercano();
 
-        var mouse = Mouse.current;
-        var teclado = Keyboard.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && armaEquipada != null) armaEquipada.usar();
-        if (teclado != null && teclado.rKey.wasPressedThisFrame) RecargarArma();
-        if (teclado != null && teclado.eKey.wasPressedThisFrame) Recoger();
+        // Teclado/mouse o mando: lo decide la clase Controles
+        if (Controles.Disparar() && armaEquipada != null) armaEquipada.usar();
+        // En el mando, Cuadrado hace las dos cosas: si hay algo cerca lo recoge, si no, recarga
+        if (Controles.Recoger() && RecogibleCercano != null) Recoger();
+        else if (Controles.Recargar()) RecargarArma();
+
+        // Cambio rápido de arma: rueda del mouse, teclas 1-4, o R1 / L1 en el mando
+        int cambio = Controles.CambiarArma();
+        if (cambio != 0) CambiarDeArma(cambio);
+        int slot = Controles.TeclaSlot();
+        if (slot >= 0 && slot < inventario.CantidadSlots && inventario.ObtenerSlot(slot).Arma != null) EquiparArma(slot);
+    }
+
+    // Pasa a la siguiente (o anterior) arma guardada en el inventario
+    void CambiarDeArma(int direccion)
+    {
+        int total = inventario.CantidadSlots;
+        int actual = 0;
+        for (int i = 0; i < total; i++)
+            if (inventario.ObtenerSlot(i).Arma != null && inventario.ObtenerSlot(i).Arma == armaEquipada) actual = i;
+
+        for (int paso = 1; paso < total; paso++)
+        {
+            int i = ((actual + direccion * paso) % total + total) % total;
+            if (inventario.ObtenerSlot(i).Arma != null)
+            {
+                EquiparArma(i);
+                return;
+            }
+        }
     }
 
     // Mueve al protagonista con W, A, S y D (RF-01), con gravedad.
@@ -120,7 +146,7 @@ public class Protagonista : MonoBehaviour
     // Decide si el protagonista corre con Shift y gasta o recupera la estamina (RF-03 y RF-04).
     public void Correr()
     {
-        bool quiereCorrer = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+        bool quiereCorrer = Controles.Correr();
         bool seMueve = entradaMovimiento.sqrMagnitude > 0.01f;
         SeMueve = seMueve;
         bool puedeCorrer = !estaminaAgotada && estaminaActual > 0f;
@@ -166,12 +192,22 @@ public class Protagonista : MonoBehaviour
 
         saludActual -= danio;
         TiempoUltimoDanio = Time.time;
+        EfectosCamara.Sacudir(0.15f); // el golpe sacude la vista
+        EfectosMando.Vibrar(0.7f, 0.9f, 0.25f); // y el mando vibra fuerte
         if (saludActual <= 0f)
         {
             saludActual = 0f;
             EstaMuerto = true;
             Debug.Log("El protagonista murió");
         }
+    }
+
+    // Recupera salud (botiquines). Devuelve true si se curó algo (si ya tenía la salud llena, no).
+    public bool Curar(float cantidad)
+    {
+        if (EstaMuerto || saludActual >= saludMaxima) return false;
+        saludActual = Mathf.Min(saludActual + cantidad, saludMaxima);
+        return true;
     }
 
     // Guarda una unidad de munición en el inventario (RF-10). Devuelve true si cupo.
@@ -225,10 +261,25 @@ public class Protagonista : MonoBehaviour
     void Recoger()
     {
         if (RecogibleCercano == null) return;
+        Arma armaRecogida = RecogibleCercano as Arma;
         if (!RecogibleCercano.Recoger(this))
         {
             MostrarMensaje("No hay espacio en el inventario");
             return;
+        }
+
+        if (armaRecogida != null)
+        {
+            string boton = Controles.UsandoMando ? "TRIÁNGULO" : "TAB";
+            if (armaEquipada == null)
+            {
+                // Con las manos vacías, la primera arma pasa directo a la mano
+                for (int i = 0; i < inventario.CantidadSlots; i++)
+                    if (inventario.ObtenerSlot(i).Arma == armaRecogida) EquiparArma(i);
+                MostrarMensaje(armaRecogida.name + " en la mano");
+            }
+            else
+                MostrarMensaje(armaRecogida.name + " guardada  ·  " + (Controles.UsandoMando ? "R1" : "rueda del mouse") + " o " + boton + " para cambiarla");
         }
         SonidosJugador sonidos = GetComponent<SonidosJugador>();
         if (sonidos != null) sonidos.Recoger();
@@ -262,20 +313,9 @@ public class Protagonista : MonoBehaviour
         finMensaje = Time.time + 2f; // se ve durante 2 segundos
     }
 
-    // Lee las teclas y devuelve un valor entre -1 y 1 para cada eje
+    // Lee el movimiento (W A S D o stick izquierdo): un valor entre -1 y 1 para cada eje
     Vector2 LeerEntrada()
     {
-        var teclado = Keyboard.current;
-        if (teclado == null) return Vector2.zero;
-
-        float x = 0f;
-        float y = 0f;
-        if (teclado.dKey.isPressed) x += 1f;
-        if (teclado.aKey.isPressed) x -= 1f;
-        if (teclado.wKey.isPressed) y += 1f;
-        if (teclado.sKey.isPressed) y -= 1f;
-
-        // Para que ir en diagonal no sea más rápido que ir recto
-        return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+        return Controles.Movimiento();
     }
 }

@@ -34,6 +34,8 @@ public abstract class Arma : MonoBehaviour, IRecogible
     public Material materialMarca;          // marca oscura donde pega la bala
 
     public bool Recargando { get; private set; }
+    // Balas que sobraron del último cargador abierto (se usan antes de abrir otro). Así no se pierden balas.
+    public int BalasSueltas { get; set; }
     public bool EnLaMano { get; private set; }
 
     // Las armas cuerpo a cuerpo no usan munición
@@ -88,6 +90,8 @@ public abstract class Arma : MonoBehaviour, IRecogible
         if (UsaMunicion) municionActual--;
         Sonar(sonidoAtaque);
         Retroceso();
+        EfectosCamara.Sacudir(UsaMunicion ? 0.03f : 0.015f); // la cámara tiembla un poco al disparar
+        EfectosMando.Vibrar(0.25f, 0.6f, 0.08f);               // golpecito en el mando
 
         if (fogonazo != null)
         {
@@ -103,10 +107,15 @@ public abstract class Arma : MonoBehaviour, IRecogible
             {
                 Enemigo enemigo = golpe.collider.GetComponentInParent<Enemigo>();
                 if (enemigo != null)
-                    enemigo.RecibirDanio(danioPorRayo);
+                {
+                    if (enemigo is EnemigoJefe jefe)
+                        jefe.RecibirDanio(danioPorRayo, golpe.collider); // el jefe revisa si fue en la cabeza
+                    else
+                        enemigo.RecibirDanio(danioPorRayo);
+                    Sangre.Impacto(golpe.point, golpe.normal); // salpica sangre donde pegó
+                }
                 else if (UsaMunicion && !golpe.collider.isTrigger)
                     DejarMarca(golpe); // las balas marcan paredes y suelo; la palanca no
-
                 if (sonidoImpacto != null) AudioSource.PlayClipAtPoint(sonidoImpacto, golpe.point, 0.6f * Ajustes.VolumenEfectos);
             }
         }
@@ -150,27 +159,38 @@ public abstract class Arma : MonoBehaviour, IRecogible
     }
 
     // Recarga con la munición del inventario (RF-15).
-    // Armas de cargador: solo cuando se vacían, y usan un cargador completo.
-    // Armas de cartuchos: cuando les falta alguno, y cargan solo los que faltan.
+    // Se puede recargar en cualquier momento (aunque queden balas) y solo se ponen las que faltan.
+    // Armas de cargador: las balas que sobran del cargador abierto se guardan para la próxima recarga.
+    // Armas de cartuchos: cargan solo los cartuchos que faltan.
     public void Recargar(Inventario inventario)
     {
         if (!UsaMunicion || Recargando) return;
-        if (tipoMunicion == TipoMunicion.Cargador && municionActual > 0) return;
-        if (municionActual >= municionPorCarga) return;
-        if (inventario.ContarMunicion(tipoMunicion) == 0) return; // sin reserva no recarga
+        if (municionActual >= municionPorCarga) return; // ya está lleno
+        if (inventario.ContarMunicion(tipoMunicion) == 0 && BalasSueltas == 0) return; // sin reserva no recarga
         StartCoroutine(RecargarConEspera(inventario));
     }
 
     IEnumerator RecargarConEspera(Inventario inventario)
     {
         Recargando = true;
+
+        // El sonido se acelera un poco para que termine justo cuando el arma queda lista.
+        // (los sonidos de recarga tienen un silencio al final: la parte que suena es ~85% del audio)
+        if (sonidoRecarga != null && fuenteAudio != null)
+            fuenteAudio.pitch = Mathf.Clamp(sonidoRecarga.length * 0.85f / tiempoRecarga, 1f, 1.45f);
         Sonar(sonidoRecarga);
         yield return new WaitForSeconds(tiempoRecarga);
+        if (fuenteAudio != null) fuenteAudio.pitch = 1f; // los disparos suenan normal
 
         if (tipoMunicion == TipoMunicion.Cargador)
         {
-            if (inventario.QuitarMunicion(TipoMunicion.Cargador, 1) == 1)
-                municionActual = municionPorCarga;
+            int faltan = municionPorCarga - municionActual;
+            // Si las balas sueltas no alcanzan, se abre un cargador nuevo del inventario
+            if (BalasSueltas < faltan && inventario.QuitarMunicion(TipoMunicion.Cargador, 1) == 1)
+                BalasSueltas += municionPorCarga;
+            int puestas = Mathf.Min(faltan, BalasSueltas);
+            municionActual += puestas;
+            BalasSueltas -= puestas;
         }
         else
         {
@@ -184,6 +204,7 @@ public abstract class Arma : MonoBehaviour, IRecogible
     {
         StopAllCoroutines();
         Recargando = false;
+        if (fuenteAudio != null) fuenteAudio.pitch = 1f;
     }
 
     // Recoger del suelo (E): va al inventario y queda en la mano, guardada hasta equiparla (RF-10).

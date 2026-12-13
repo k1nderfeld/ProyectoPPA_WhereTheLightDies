@@ -17,6 +17,10 @@ public abstract class Enemigo : MonoBehaviour
     [SerializeField] protected float distanciaOidoCorriendo = 8f; // si corre, lo oye desde más lejos
     [SerializeField] protected Color colorAtaque = Color.red;  // se pone de este color al golpear
 
+    [Header("Drops al morir")]
+    [SerializeField] [Range(0f, 1f)] private float probMunicion = 0.55f;  // probabilidad de soltar munición
+    [SerializeField] [Range(0f, 1f)] private float probCuracion = 0.15f;  // probabilidad de soltar un botiquín
+
     public bool EstaMuerto { get; private set; }
     protected bool VeAlJugadorAhora { get; private set; }       // si lo ve en este cuadro
     protected Vector3 UltimaPosicionVista { get; private set; } // donde lo vio por última vez
@@ -31,10 +35,20 @@ public abstract class Enemigo : MonoBehaviour
     float finDestello;
     SonidosEnemigo sonidos;        // puede no tener (entonces es un enemigo mudo)
     bool persiguiendoAntes;
+    float proximaRevision;         // cuándo vuelve a lanzar los rayos de visión
+    bool resultadoVision;          // lo que vio en la última revisión
+    bool cazador;                  // si es true, siempre sabe dónde está el jugador (enemigos de oleada)
+    float saludInicial;            // para volver a llenarla al reutilizar el enemigo
+
+    // Reutilización (lo usa el GestorOleadas): al morir se apaga en vez de destruirse,
+    // y después se vuelve a usar para otra oleada. Así no se crean y destruyen enemigos todo el rato.
+    [HideInInspector] public bool reciclable;
+    [HideInInspector] public GameObject origen;   // el prefab del que salió
 
     protected virtual void Start()
     {
         protagonista = FindAnyObjectByType<Protagonista>();
+        saludInicial = salud;
         sonidos = GetComponent<SonidosEnemigo>();
         animador = GetComponentInChildren<Animator>();
         if (protagonista != null)
@@ -63,8 +77,21 @@ public abstract class Enemigo : MonoBehaviour
 
         // Si lo ve, guarda el momento. Sigue persiguiendo un rato aunque lo pierda de vista
         // (así no se "olvida" del jugador cuando un rayo deja de tocarlo por un instante).
-        VeAlJugadorAhora = !protagonista.EstaMuerto && (VeAlJugador() || OyeAlJugador());
+        // Optimización: los 19 rayos se lanzan solo cada 0,1 segundos (no en cada cuadro).
+        // Para el jugador no se nota, y con muchos enemigos ahorra bastante.
+        if (Time.time >= proximaRevision)
+        {
+            proximaRevision = Time.time + 0.1f;
+            resultadoVision = VeAlJugador() || OyeAlJugador();
+        }
+        VeAlJugadorAhora = !protagonista.EstaMuerto && resultadoVision;
         if (VeAlJugadorAhora)
+        {
+            ultimaVezVisto = Time.time;
+            UltimaPosicionVista = jugador.position;
+        }
+        // Los enemigos de las oleadas no patrullan: van directo a buscar al jugador
+        if (cazador)
         {
             ultimaVezVisto = Time.time;
             UltimaPosicionVista = jugador.position;
@@ -97,12 +124,13 @@ public abstract class Enemigo : MonoBehaviour
     protected abstract void Perseguir();
 
     // Hace daño cada cierto tiempo mientras el jugador esté al alcance (RF-06)
-    protected void Atacar()
+    protected virtual void Atacar()
     {
         contadorAtaque += Time.deltaTime;
         if (contadorAtaque >= tiempoEntreAtaques)
         {
             contadorAtaque = 0f;
+            Debug.Log($"[ENEMIGO] cuerpo a cuerpo, danio={danio}, t={Time.time:F2}");
             protagonista.RecibirDanio(danio);
             if (sonidos != null) sonidos.Golpe();
             if (animador != null) animador.SetTrigger("Atacar");
@@ -136,9 +164,67 @@ public abstract class Enemigo : MonoBehaviour
             animador.SetTrigger("Golpeado");
     }
 
+    // true si es un enemigo de oleada (siempre sabe dónde está el jugador)
+    protected bool EsCazador { get { return cazador; } }
+
+    // Lo llama el GestorOleadas al crear un enemigo: sale directo a cazar al jugador
+    public void Alertar()
+    {
+        cazador = true;
+    }
+
+    // Al morir puede soltar munición o un botiquín (así el jugador sigue peleando)
+    void SoltarObjeto()
+    {
+        Vector3 suelo = BuscarSuelo(transform.position);
+        float azar = Random.value;
+        if (azar < probCuracion)
+            Curacion.Crear(suelo);
+        else if (azar < probCuracion + probMunicion)
+        {
+            // Solo munición de las armas que el jugador ya tiene (si no, no le sirve de nada)
+            Inventario inventario = protagonista != null ? protagonista.GetComponent<Inventario>() : null;
+            bool tienePistola = inventario == null || inventario.TieneArmaQueUsa(TipoMunicion.Cargador);
+            bool tieneEscopeta = inventario != null && inventario.TieneArmaQueUsa(TipoMunicion.Cartucho);
+
+            if (tienePistola && tieneEscopeta)
+                Municion.CrearCaja(Random.value < 0.6f ? TipoMunicion.Cargador : TipoMunicion.Cartucho, Random.Range(2, 4), suelo);
+            else if (tienePistola)
+                Municion.CrearCaja(TipoMunicion.Cargador, Random.Range(2, 4), suelo);
+            else if (tieneEscopeta)
+                Municion.CrearCaja(TipoMunicion.Cartucho, Random.Range(2, 4), suelo);
+            // solo con la palanca no suelta munición
+        }
+    }
+
+    // Busca el piso justo debajo del enemigo, para que lo que suelta quede en el suelo
+    // (los voladores mueren en el aire y los terrestres tienen su centro a la altura de la cintura).
+    Vector3 BuscarSuelo(Vector3 desde)
+    {
+        RaycastHit[] golpes = Physics.RaycastAll(desde + Vector3.up * 0.5f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore);
+        float masCerca = float.MaxValue;
+        Vector3 punto = desde;
+        foreach (RaycastHit golpe in golpes)
+        {
+            // El cuerpo de los enemigos y del jugador no es el piso
+            if (golpe.collider.GetComponentInParent<Enemigo>() != null) continue;
+            if (golpe.collider.GetComponentInParent<Protagonista>() != null) continue;
+            if (golpe.distance < masCerca)
+            {
+                masCerca = golpe.distance;
+                punto = golpe.point;
+            }
+        }
+        return punto;
+    }
+
     protected virtual void Morir()
     {
         EstaMuerto = true;
+        SoltarObjeto();
+        Sangre.Muerte(transform.position);   // estallido de sangre y charco
+        EfectosCamara.Congelar(0.06f);       // pausa mínima: cada muerte se siente
+        EfectosMando.Vibrar(0.5f, 0.3f, 0.15f);
         if (sonidos != null)
         {
             sonidos.Muerte();
@@ -148,7 +234,7 @@ public abstract class Enemigo : MonoBehaviour
         // Sin modelo animado desaparece al tiro; con modelo, se cae y desaparece después
         if (animador == null)
         {
-            Destroy(gameObject);
+            Desaparecer(0f);
             return;
         }
 
@@ -157,12 +243,54 @@ public abstract class Enemigo : MonoBehaviour
             colision.enabled = false; // las balas y el jugador ya no chocan con el cuerpo
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null) rb.isKinematic = true; // se queda quieto en el suelo
-        Destroy(gameObject, 6f);
+        Desaparecer(4f);
+    }
+
+    // Después de unos segundos el cuerpo desaparece: se apaga (para reutilizarlo) o se destruye
+    void Desaparecer(float segundos)
+    {
+        if (reciclable)
+            Invoke(nameof(Guardar), segundos);
+        else
+            Destroy(gameObject, segundos);
+    }
+
+    void Guardar()
+    {
+        gameObject.SetActive(false);
+    }
+
+    // Deja al enemigo como nuevo en otro lugar (lo llama el GestorOleadas al reutilizarlo)
+    public virtual void Reiniciar(Vector3 posicion, Quaternion giro)
+    {
+        transform.SetPositionAndRotation(posicion, giro);
+        gameObject.SetActive(true);
+
+        if (saludInicial > 0f) salud = saludInicial;
+        EstaMuerto = false;
+        foreach (Collider colision in GetComponentsInChildren<Collider>())
+            colision.enabled = true;
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.linearVelocity = Vector3.zero;
+        }
+        if (animador != null)
+        {
+            animador.Rebind();     // vuelve a la animación inicial (deja de estar "muerto")
+            animador.Update(0f);
+        }
+        if (sonidos != null) sonidos.enabled = true;
+        if (partes != null) PintarPartes(false);
+        finDestello = 0f;
+        persiguiendoAntes = false;
+        contadorAtaque = tiempoEntreAtaques * 0.5f;
     }
 
     // Lo "oye" si está muy cerca (aunque esté a su espalda) o si corre cerca.
     // Tiene que haber camino libre entre los dos: a través de una pared no lo oye.
-    protected bool OyeAlJugador()
+    protected virtual bool OyeAlJugador()
     {
         Vector3 alJugador = jugador.position - transform.position;
         alJugador.y = 0f;
@@ -184,13 +312,12 @@ public abstract class Enemigo : MonoBehaviour
 
     // Lanza 19 rayos de -45° a 45° (cada 5°). Si alguno toca al jugador, lo ve.
     // Los rayos ignoran los triggers (zonas invisibles como la salida o los objetos para recoger).
-    protected bool VeAlJugador()
+    protected virtual bool VeAlJugador()
     {
         for (int i = 0; i < 19; i++)
         {
             float angulo = -45f + i * 5f;
             Vector3 direccion = Quaternion.Euler(0f, angulo, 0f) * transform.forward;
-            Debug.DrawRay(transform.position, direccion * rangoDeteccion, Color.red);
 
             RaycastHit golpe;
             if (Physics.Raycast(transform.position, direccion, out golpe, rangoDeteccion, ~0, QueryTriggerInteraction.Ignore)
@@ -199,4 +326,15 @@ public abstract class Enemigo : MonoBehaviour
         }
         return false;
     }
+
+
+    protected void CambiarColorNormal(Color nuevo)
+    {
+        for (int i = 0; i < partes.Length; i++)
+        {
+            coloresNormales[i] = nuevo;
+            if (partes[i] != null) partes[i].material.color = nuevo;
+        }
+    }
+
 }
