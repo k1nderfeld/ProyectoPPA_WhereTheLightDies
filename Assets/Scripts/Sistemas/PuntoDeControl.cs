@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Guarda el progreso al pasar de sala (punto de control).
+// Guarda el progreso al pasar de sala o de nivel (punto de control).
 // Si el jugador muere y aprieta "Reintentar", vuelve a la última sala guardada
 // con las armas y la munición que tenía al entrar (y la salud llena).
 // Los datos se guardan en variables "static": no se borran al recargar la escena,
@@ -10,7 +10,7 @@ public static class PuntoDeControl
 {
     public static bool HayGuardado { get; private set; }
     public static string Zona { get; private set; }          // nombre de la ZonaGuardado donde aparece
-    public static int Nivel { get; private set; }
+    public static int Nivel { get; private set; }      // nivel donde se guardó al pasar de nivel (0 = ninguno)
 
     // Armas: nombre del objeto, balas cargadas y balas sueltas
     static List<string> armas = new List<string>();

@@ -8,18 +8,24 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+// Niveles del juego:
+//   Nivel 1: la primera sala del sótano (2 oleadas). Al terminar se abre la puerta y se baja.
+//   Nivel 2: las catacumbas (3 oleadas). Los niveles 1 y 2 están armados en la escena Sotano_Jugable.
+//   Nivel 3: el pozo, la arena del jefe final. Este lo construye NivelManager por código.
 public class NivelManager : MonoBehaviour
 {
     public static NivelManager Instancia { get; private set; }
 
-    [SerializeField] private int nivelActual = 1;
+    const int NivelesEnLaEscena = 2;   // los niveles 1 y 2 ya vienen en la escena
+
+    [SerializeField] private int nivelActual = NivelesEnLaEscena; // parte en el último nivel de la escena
     [SerializeField] private int cantidadNiveles = 3;
     [SerializeField] private float profundidadPorNivel = 40f;
     [SerializeField] private float duracionFundido = 0.8f;
     [SerializeField] private float duracionTitulo = 1.6f;
     [SerializeField] private string prefabJefe = "Jefe";
     [SerializeField] private float esperaVictoria = 3f;
-    [SerializeField] private float intervaloSuministros = 30f;
+    [SerializeField] private float intervaloSuministros = 20f;
 
     const float AlturaPuntoAparicion = 1.033f;
 
@@ -116,12 +122,14 @@ public class NivelManager : MonoBehaviour
 
     void Start()
     {
-        if (PuntoDeControl.HayGuardado && PuntoDeControl.Nivel > 1) Reiniciar();
+        // Si se murió en el pozo (nivel 3) y apretó "Reintentar", vuelve directo ahí
+        if (PuntoDeControl.HayGuardado && PuntoDeControl.Nivel > NivelesEnLaEscena) Reiniciar();
     }
 
     public void Reiniciar()
     {
-        if (EnTransicion || PuntoDeControl.Nivel <= 1) return;
+        // Los niveles 1 y 2 ya están en la escena: solo se rearma el que se construye por código
+        if (EnTransicion || PuntoDeControl.Nivel <= NivelesEnLaEscena) return;
         StartCoroutine(Reaparecer(Mathf.Min(PuntoDeControl.Nivel, cantidadNiveles)));
     }
 
@@ -129,6 +137,7 @@ public class NivelManager : MonoBehaviour
     {
         EnTransicion = true;
         Pintar(1f, 0f);
+        PantallaCarga.MostrarIndicador(true);
         yield return null;
 
         protagonista.enabled = false;
@@ -137,6 +146,7 @@ public class NivelManager : MonoBehaviour
         ConstruirNivel(nivel);
         titulo.text = diseno.titulo + "\n<size=34>" + diseno.subtitulo + "</size>";
 
+        PantallaCarga.MostrarIndicador(false);
         yield return Fundir(1f, 1f, 0f, 1f, 0.4f);
         yield return new WaitForSecondsRealtime(duracionTitulo * 0.6f);
         yield return Fundir(1f, 0f, 1f, 0f, duracionFundido);
@@ -186,6 +196,7 @@ public class NivelManager : MonoBehaviour
         GameObject objeto = Instantiate(prefab, raiz.TransformPoint(diseno.puntoJefe), raiz.rotation * Quaternion.Euler(0f, 180f, 0f), raiz);
         objeto.name = "Jefe";
         jefe = objeto.GetComponent<EnemigoJefe>();
+        if (jefe != null) jefe.Rugir(); // ruge antes de atacar
 
         Bloque("Puerta_Arena", diseno.puertaArena, diseno.tamanoPuerta, materialParedNivel);
         MusicaFondo.EnCombate = true;
@@ -214,8 +225,12 @@ public class NivelManager : MonoBehaviour
         victoriaPendiente = true;
         MusicaFondo.EnCombate = false;
         protagonista.MostrarMensaje("El pozo queda en silencio.");
+        EfectosCamara.Sacudir(0.8f);
         yield return new WaitForSeconds(esperaVictoria);
-        if (pantallaFinal != null) pantallaFinal.Ganar();
+
+        // El final: se abre una luz sobre el altar; al entrar en ella vienen el epílogo y los créditos
+        FinalDelJuego final = gameObject.AddComponent<FinalDelJuego>();
+        final.Empezar(raiz.TransformPoint(new Vector3(0f, 0f, 1.5f)), protagonista, pantallaFinal); // delante del altar
     }
 
     public void CargarSiguiente()
@@ -231,14 +246,18 @@ public class NivelManager : MonoBehaviour
         protagonista.MostrarMensaje("Bajas más profundo...");
 
         yield return Fundir(0f, 1f, 0f, 0f, duracionFundido);
+        PantallaCarga.MostrarIndicador(true); // círculo de carga abajo a la derecha
+        yield return null;                    // que alcance a dibujarse antes de construir
 
         nivelActual = nivel;
         ConstruirNivel(nivel);
-        PuntoDeControl.GuardarNivel(protagonista, nivel);
+        PuntoDeControl.GuardarNivel(protagonista, nivel);  // guardado automático al pasar de nivel
+        protagonista.MostrarMensaje("Progreso guardado");
         titulo.text = diseno.titulo + "\n<size=34>" + diseno.subtitulo + "</size>";
 
         yield return Fundir(1f, 1f, 0f, 1f, 0.6f);
         yield return new WaitForSecondsRealtime(duracionTitulo);
+        PantallaCarga.MostrarIndicador(false);
         yield return Fundir(1f, 0f, 1f, 0f, duracionFundido);
 
         protagonista.enabled = true;
@@ -255,12 +274,15 @@ public class NivelManager : MonoBehaviour
 
         nivelConstruido = new GameObject("Nivel_" + nivel);
         raiz = nivelConstruido.transform;
-        raiz.position = Vector3.down * profundidadPorNivel * (nivel - 1);
+        raiz.position = Vector3.down * profundidadPorNivel * (nivel - NivelesEnLaEscena);
 
         diseno = new DisenoNivel();
-        if (nivel >= cantidadNiveles) ConstruirPozo();
-        else ConstruirGalerias();
+        ConstruirPozo(); // por ahora el único nivel hecho por código es el 3
         ConstruirNavegacion();
+
+        // Optimización: junta las paredes, pisos y adornos que no se mueven en pocas mallas
+        // (así la tarjeta de video los dibuja de una vez en vez de uno por uno)
+        StaticBatchingUtility.Combine(nivelConstruido);
 
         salida.transform.SetParent(raiz, false);
         salida.transform.localPosition = diseno.salida;
@@ -273,100 +295,6 @@ public class NivelManager : MonoBehaviour
         RenderSettings.fogColor = diseno.niebla;
         RenderSettings.fogDensity = diseno.densidadNiebla;
         RenderSettings.ambientLight = diseno.ambiente;
-    }
-
-    void ConstruirGalerias()
-    {
-        const float alto = 2.8f;
-        Material piso = Colorear(materialPiso, new Color(0.62f, 0.45f, 0.42f));
-        Material pared = Colorear(materialPared, new Color(0.7f, 0.5f, 0.46f));
-        Material techo = Colorear(materialTecho, new Color(0.5f, 0.38f, 0.36f));
-        Material mueble = Colorear(materialMueble, new Color(0.55f, 0.4f, 0.36f));
-
-        diseno.titulo = "NIVEL 2";
-        diseno.subtitulo = "Las galerías";
-        diseno.inicio = new Vector3(0f, 0.05f, -25f);
-        diseno.salida = new Vector3(0f, 1.25f, 27.3f);
-        diseno.zonaInicio = new Vector3(0f, 1.3f, -19.4f);
-        diseno.oleadas = 5;
-        diseno.primeraOleada = 4;
-        diseno.extraPorOleada = 2;
-        diseno.maximoVivos = 9;
-        diseno.niebla = new Color(0.06f, 0.01f, 0.01f);
-        diseno.densidadNiebla = 0.085f;
-        diseno.ambiente = new Color(0.14f, 0.1f, 0.1f);
-
-        Bloque("Piso", new Vector3(0f, -0.15f, 0f), new Vector3(24f, 0.3f, 56f), piso);
-        Bloque("Techo", new Vector3(0f, alto + 0.15f, 0f), new Vector3(24f, 0.3f, 56f), techo);
-
-        Pared(-12f, -28f, -12f, 28f, alto, pared);
-        Pared(12f, -28f, 12f, 28f, alto, pared);
-        Pared(-12f, -28f, 12f, -28f, alto, pared);
-        Pared(-12f, 28f, 12f, 28f, alto, pared);
-
-        Pared(-12f, -20f, -1.5f, -20f, alto, pared);
-        Pared(1.5f, -20f, 12f, -20f, alto, pared);
-
-        Pared(-12f, -6f, -10f, -6f, alto, pared);
-        Pared(-7f, -6f, 7f, -6f, alto, pared);
-        Pared(10f, -6f, 12f, -6f, alto, pared);
-
-        Pared(-12f, 10f, -2f, 10f, alto, pared);
-        Pared(2f, 10f, 12f, 10f, alto, pared);
-
-        Pilar(-6f, -13f, 0.8f, alto, pared);
-        Pilar(6f, -13f, 0.8f, alto, pared);
-        Bloque("Mesa_Carniceria", new Vector3(0f, 0.45f, -13f), new Vector3(2.4f, 0.9f, 1f), mueble);
-        Bloque("Restos", new Vector3(0.3f, 0.97f, -13f), new Vector3(0.9f, 0.14f, 0.5f), materialCarne);
-
-        Pilar(-6f, 2f, 0.8f, alto, pared);
-        Pilar(6f, 2f, 0.8f, alto, pared);
-        Bloque("Muro_Bajo", new Vector3(0f, 0.55f, 0.5f), new Vector3(6f, 1.1f, 0.3f), pared);
-
-        Pilar(-5f, 16f, 1f, alto, pared);
-        Pilar(5f, 16f, 1f, alto, pared);
-        Pilar(-5f, 22f, 1f, alto, pared);
-        Pilar(5f, 22f, 1f, alto, pared);
-
-        Saco(-10f, -24f, alto, 0.35f);
-        Saco(-9.5f, -16f, alto, 0.35f);
-        Saco(10f, -10f, alto, 0.35f);
-        Saco(-10.5f, 6f, alto, 0.35f);
-        Saco(-10.5f, 14f, alto, 0.35f);
-        Saco(10.5f, 19f, alto, 0.35f);
-        Saco(-10.5f, 24.5f, alto, 0.35f);
-        Saco(9f, 25f, alto, 0.35f);
-
-        Mancha(0.5f, -22f, 1.4f);
-        Mancha(-0.6f, -17.5f, 1f);
-        Mancha(0.2f, -13.8f, 1.8f);
-        Mancha(8.5f, -8f, 1.2f);
-        Mancha(-8f, -3f, 1.5f);
-        Mancha(-1f, 4f, 1.1f);
-        Mancha(0f, 11f, 1.6f);
-        Mancha(-2f, 18f, 2.2f);
-        Mancha(3f, 23f, 1.7f);
-        Mancha(0f, 26f, 2.4f);
-        ManchaPared(new Vector3(-7f, 1.3f, -20.16f), 0f, new Vector2(1.4f, 2f));
-        ManchaPared(new Vector3(-11.84f, 1.2f, 3f), -90f, new Vector2(2.2f, 1.6f));
-        ManchaPared(new Vector3(4f, 1.4f, 27.84f), 0f, new Vector2(1.8f, 2.2f));
-
-        Mensaje("NO HAY VUELTA ATRÁS", new Vector3(-4f, 1.9f, -20.17f), 0f);
-        Mensaje("MÁS ABAJO", new Vector3(-6.5f, 1.8f, 27.83f), 0f);
-
-        Luz(new Vector3(0f, 2.45f, -24f), new Color(1f, 0.45f, 0.35f), 2.5f, 9f, true);
-        Luz(new Vector3(0f, 2.45f, -13f), new Color(1f, 0.3f, 0.25f), 3f, 10f, true);
-        Luz(new Vector3(-8f, 2.45f, 2f), new Color(1f, 0.35f, 0.3f), 2.5f, 9f, false);
-        Luz(new Vector3(8f, 2.45f, 2f), new Color(1f, 0.35f, 0.3f), 2.5f, 9f, true);
-        Luz(new Vector3(0f, 2.45f, 16f), new Color(1f, 0.25f, 0.2f), 3f, 10f, false);
-        Luz(new Vector3(0f, 2.45f, 24f), new Color(1f, 0.2f, 0.15f), 3.5f, 10f, true);
-
-        Punto(9f, -13f);
-        Punto(-9f, 2f);
-        Punto(9f, 4f);
-        Punto(-7f, 19f);
-        Punto(7f, 19f);
-        Punto(0f, 25f);
     }
 
     void ConstruirPozo()
@@ -385,7 +313,7 @@ public class NivelManager : MonoBehaviour
         diseno.salida = new Vector3(0f, 1.25f, 13.3f);
         diseno.oleadas = 0;
         diseno.tieneJefe = true;
-        diseno.puntoJefe = new Vector3(0f, 0.55f, 6f);
+        diseno.puntoJefe = new Vector3(0f, 0.05f, 2.8f); // en el piso, delante del altar (encima quedaba aislado y se pillaba)
         diseno.entradaArena = -12f;
         diseno.puertaArena = new Vector3(0f, altoPasillo * 0.5f, -14f);
         diseno.tamanoPuerta = new Vector3(4f, altoPasillo, 0.3f);
@@ -397,8 +325,8 @@ public class NivelManager : MonoBehaviour
             new Vector3(11f, 0.05f, 11f)
         };
         diseno.niebla = new Color(0.07f, 0.005f, 0.005f);
-        diseno.densidadNiebla = 0.06f;
-        diseno.ambiente = new Color(0.12f, 0.07f, 0.07f);
+        diseno.densidadNiebla = 0.035f;                    // menos niebla: se ve la arena
+        diseno.ambiente = new Color(0.24f, 0.15f, 0.14f);  // más luz de ambiente para ver el entorno
 
         Bloque("Piso_Arena", new Vector3(0f, -0.15f, 0f), new Vector3(28f, 0.3f, 28f), piso);
         Bloque("Piso_Pasillo", new Vector3(0f, -0.15f, -22f), new Vector3(4f, 0.3f, 16f), piso);
@@ -457,11 +385,34 @@ public class NivelManager : MonoBehaviour
 
         Luz(new Vector3(0f, 2.6f, -26f), new Color(1f, 0.4f, 0.3f), 2f, 8f, true);
         Luz(new Vector3(0f, 2.6f, -18f), new Color(1f, 0.3f, 0.25f), 2f, 8f, true);
-        Luz(new Vector3(-6f, 5f, -6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, false);
-        Luz(new Vector3(6f, 5f, -6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, true);
-        Luz(new Vector3(-6f, 5f, 6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, true);
-        Luz(new Vector3(6f, 5f, 6f), new Color(1f, 0.22f, 0.18f), 3f, 13f, false);
-        Luz(new Vector3(0f, 5.2f, 6f), new Color(1f, 0.55f, 0.45f), 4.5f, 12f, true);
+        Luz(new Vector3(-6f, 5f, -6f), new Color(1f, 0.3f, 0.24f), 4.5f, 16f, false);
+        Luz(new Vector3(6f, 5f, -6f), new Color(1f, 0.3f, 0.24f), 4.5f, 16f, true);
+        Luz(new Vector3(-6f, 5f, 6f), new Color(1f, 0.3f, 0.24f), 4.5f, 16f, true);
+        Luz(new Vector3(6f, 5f, 6f), new Color(1f, 0.3f, 0.24f), 4.5f, 16f, false);
+        Luz(new Vector3(0f, 5.2f, 6f), new Color(1f, 0.55f, 0.45f), 5f, 14f, true);
+        // Luces bajas junto a las paredes: así se ven los bordes de la arena y la munición del suelo
+        Luz(new Vector3(-12.5f, 2f, 0f), new Color(1f, 0.6f, 0.45f), 2.5f, 10f, false);
+        Luz(new Vector3(12.5f, 2f, 0f), new Color(1f, 0.6f, 0.45f), 2.5f, 10f, false);
+        Luz(new Vector3(0f, 2f, 12.5f), new Color(1f, 0.6f, 0.45f), 2.5f, 10f, false);
+        Luz(new Vector3(0f, 2f, -12.5f), new Color(1f, 0.6f, 0.45f), 2.5f, 10f, false);
+
+        // Munición repartida por el suelo (de pistola y de escopeta), para no quedarse sin balas con el jefe
+        Caja(TipoMunicion.Cargador, 2, 0.6f, -25f);
+        Caja(TipoMunicion.Cartucho, 6, -0.6f, -19f);
+        Caja(TipoMunicion.Cargador, 2, -12f, -12f);
+        Caja(TipoMunicion.Cartucho, 6, 12f, -12f);
+        Caja(TipoMunicion.Cartucho, 6, -12f, 0f);
+        Caja(TipoMunicion.Cargador, 2, 12f, 1.5f);
+        Caja(TipoMunicion.Cargador, 2, -8f, 10f);
+        Caja(TipoMunicion.Cartucho, 6, 8f, 10.5f);
+        Caja(TipoMunicion.Cartucho, 6, -5.5f, -8f);
+        Caja(TipoMunicion.Cargador, 2, 5.5f, -8f);
+    }
+
+    // Una caja de munición en el suelo del nivel (x y z dentro del nivel)
+    void Caja(TipoMunicion tipo, int cantidad, float x, float z)
+    {
+        Municion.CrearCaja(tipo, cantidad, raiz.TransformPoint(new Vector3(x, 0.05f, z)), false); // no desaparece
     }
 
     void OcultarNivelAnterior()
@@ -584,6 +535,8 @@ public class NivelManager : MonoBehaviour
         mensaje.transform.localPosition = posicion;
         mensaje.transform.localRotation = Quaternion.Euler(0f, giroY, 0f);
         mensaje.GetComponent<TextMesh>().text = texto;
+        // La copia traía el texto para mando del tutorial ("Cuadrado recoger..."): se borra
+        mensaje.GetComponent<MensajePared>().textoMando = "";
         mensaje.SetActive(true);
     }
 
@@ -652,7 +605,7 @@ public class NivelManager : MonoBehaviour
         fundido = CrearGrafico<Image>("Fundido", lienzo.transform);
 
         titulo = CrearGrafico<Text>("Titulo", lienzo.transform);
-        titulo.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        titulo.font = FuenteJuego.Tenebrosa;
         titulo.fontSize = 72;
         titulo.alignment = TextAnchor.MiddleCenter;
         titulo.horizontalOverflow = HorizontalWrapMode.Overflow;

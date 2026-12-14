@@ -99,7 +99,7 @@ public class MenuPrincipal : MonoBehaviour
         cargando = true;
         PuntoDeControl.Borrar(); // partida nueva: se empieza desde el principio
         yield return Fundir(0f, 1f);
-        SceneManager.LoadScene(escenaJuego);
+        PantallaCarga.CargarEscena(escenaJuego); // con pantalla de carga
     }
 
     // Cambia la opacidad del fundido de un valor a otro en "duracionFundido" segundos.

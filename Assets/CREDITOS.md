@@ -7,6 +7,9 @@ Registro de todos los recursos que no son código del juego: autor, fuente, lice
 | Asset | Autor | Fuente | Licencia | Ubicación |
 |---|---|---|---|---|
 | Low Poly Shooter Pack - Free Sample (modelos de armas, brazos, barril y tanque, materiales, texturas y sonidos de armas) | Infima Games | Unity Asset Store | Unity Asset Store EULA | `Assets/Terceros/Infima Games/` |
+| Creep Horror Creature (modelo y animaciones del jefe final) | Publicador del Asset Store (paquete 244853) | Unity Asset Store | Unity Asset Store EULA | `Assets/Creep Horror Creature/` |
+| Monster Mutant 7 (modelo y animaciones del mutante) | Publicador del Asset Store (paquete 188552) | Unity Asset Store | Unity Asset Store EULA | `Assets/MonsterMutant 7/` y `Assets/Arte/Modelos/Mutante/` |
+| Crowbar Free - Wrecking bar (modelo de la palanca) | Publicador del Asset Store (paquete 285620) | Unity Asset Store | Unity Asset Store EULA | `Assets/Crowbar/` |
 
 Notas sobre el pack:
 - Se usa la versión gratuita (*Free Sample*).
@@ -61,3 +64,13 @@ Licencia **CC0 (dominio público)**: se pueden usar libremente, sin pedir permis
 | Recurso | Autor | Licencia | Ubicación |
 |---|---|---|---|
 | Textura "Blood Splatter" (recortada en 4 manchas para los charcos) | ExileGL, vía OpenGameArt (https://opengameart.org/content/blood-splatter) | CC0 (dominio público) | `Assets/Arte/Texturas/Sangre/` |
+
+## Agregados para la entrega final
+
+| Recurso | Autor | Licencia | Ubicación |
+|---|---|---|---|
+| Texturas Concrete035 y Metal046A (1K) | ambientCG (https://ambientcg.com) | CC0 | `Assets/Terceros/AmbientCG/` |
+| Texturas brown_planks_09 y cracked_concrete (puerta del nivel 3) | Poly Haven (https://polyhaven.com) | CC0 | `Assets/Terceros/Poly Haven/` |
+| Fuente "Help Me" (todos los textos del juego). Se le agregaron las tildes y la ñ | GGBotNet | SIL Open Font License 1.1 | `Assets/Recursos/Resources/Fuentes/` |
+| Viñetas de la introducción | Luis Leyton (equipo Goty Devs) | Propias | `Assets/Arte/Vinetas/Definitivas/` |
+| Efectos de sonido y música del juego (seleccionados y editados por Luis Leyton) | Pixabay (https://pixabay.com/sound-effects/) | Licencia de contenido de Pixabay (uso libre, sin atribución obligatoria) | `Assets/Audio/` |

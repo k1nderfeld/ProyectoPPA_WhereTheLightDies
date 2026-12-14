@@ -115,6 +115,10 @@ public class SonidosJugador : MonoBehaviour
 
     float BuscarInicio(AudioClip clip)
     {
+        // Los sonidos comprimidos (como el latido y la respiración) no se pueden leer:
+        // Unity marca un error rojo. Esos se tocan desde el principio.
+        if (clip.loadType != AudioClipLoadType.DecompressOnLoad) return 0f;
+
         float[] muestras = new float[clip.samples * clip.channels];
         if (!clip.GetData(muestras, 0)) return 0f;
         for (int i = 0; i < muestras.Length; i++)
