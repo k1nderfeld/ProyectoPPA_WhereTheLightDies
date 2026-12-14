@@ -6,11 +6,14 @@ using UnityEngine;
 //   - si acierta: hace daño y empuja al jugador
 //   - si falla (se acaba el sprint o choca con una pared): queda cansado y se activa puntoDebilActivo
 // Con la mitad de la vida entra en fase 2: todo más rápido, el sprint es más seguido y cambia de color.
-// Animator (opcional): float "Velocidad", trigger "Sprint", bool "Cansado" (más los de Enemigo).
+// Ruge al aparecer y al entrar en fase 2 (se queda quieto mientras ruge).
+// Para no pillarse con los pilares, camina siguiendo el mapa de navegación (SiguientePunto, en Enemigo).
+// Animator (opcional): float "Velocidad", trigger "Sprint", trigger "Rugir", bool "Cansado" (más los de Enemigo).
 public class EnemigoJefe : Enemigo
 {
     enum Estado
     {
+        Rugiendo,
         Normal,
         Preparando,
         Sprint,
@@ -37,17 +40,29 @@ public class EnemigoJefe : Enemigo
     [SerializeField] private float fuerzaEmpuje = 12f;
     [SerializeField] private float tiempoCansado = 4f;
 
+    [Header("Rugido")]
+    [SerializeField] private float duracionRugido = 2.2f;      // segundos que se queda quieto rugiendo
+
     [Header("Fase 2")]
     [SerializeField, Range(0.05f, 1f)] private float porcentajeVidaFase2 = 0.5f;
     [SerializeField] private float multiplicadorFase2 = 1.4f;  // velocidades y rapidez de ataque
     [SerializeField] private Color colorFase2 = new Color(1f, 0.35f, 0.1f);
 
     Rigidbody rb;
+
+    // Más cerca que esto del jugador no puede estar (se detiene a 1,2 para golpear)
+    protected override float DistanciaMinima { get { return 1.1f; } }
     Estado estado = Estado.Normal;
     float temporizador;
     float tiempoDesdeSprint;
     float saludMaxima;
     bool enFase2;
+    bool rugidoPendiente;
+
+    // El modelo trae dos esqueletos (uno detallado y uno para lejos), cada uno con su Animator.
+    // Solo uno tiene el JefeAnimator: ese es el que se deja; el otro se apaga (ver ElegirModelo).
+    SkinnedMeshRenderer cuerpo;    // la malla que se ve
+    int cuadrosParaApoyar = 8;     // espera unos cuadros a que empiece la animación y lo apoya en el suelo
     Vector3 direccionSprint;
 
     float Mult => enFase2 ? multiplicadorFase2 : 1f;
@@ -68,7 +83,95 @@ public class EnemigoJefe : Enemigo
     {
         base.Start();
         rb.freezeRotation = true;
+        rb.interpolation = RigidbodyInterpolation.Interpolate; // se mueve suave, sin tirones
         saludMaxima = salud;
+        dejarCuerpo = true; // su cuerpo se queda en el pozo para el final
+
+        ElegirModelo();
+    }
+
+    // Arreglo del modelo (antes caminaba "flotando", sin animación, y a veces desaparecía):
+    // el modelo tiene dos versiones con su propio esqueleto y Animator, y el LODGroup cambiaba
+    // de una a otra según la distancia. Solo una versión recibía las órdenes de animación.
+    // Aquí se deja SOLO la versión que tiene el JefeAnimator y se apaga todo lo demás.
+    void ElegirModelo()
+    {
+        Animator[] animadores = GetComponentsInChildren<Animator>();
+        Animator elegido = null;
+        foreach (Animator a in animadores)
+        {
+            if (a.runtimeAnimatorController != null && a.runtimeAnimatorController.name == "JefeAnimator")
+                elegido = a;
+        }
+        if (elegido == null) return; // no se encontró: se deja como estaba
+
+        // Ya no cambia de versión según la distancia (ni se esconde cuando está lejos)
+        LODGroup niveles = GetComponentInChildren<LODGroup>();
+        if (niveles != null) niveles.enabled = false;
+
+        // Apaga los otros Animator y las mallas que no son del esqueleto elegido
+        foreach (Animator a in animadores)
+            if (a != elegido) a.enabled = false;
+        foreach (SkinnedMeshRenderer malla in GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            bool esDelElegido = malla.transform.IsChildOf(elegido.transform);
+            malla.enabled = esDelElegido;
+            if (esDelElegido)
+            {
+                cuerpo = malla;
+                malla.updateWhenOffscreen = true; // no se esconde al quedar en el borde de la pantalla
+            }
+        }
+
+        // La cabeza (punto débil) iba pegada a un hueso del esqueleto que ahora está apagado:
+        // se pasa al mismo hueso del esqueleto que sí se mueve
+        if (cabeza != null && !cabeza.IsChildOf(elegido.transform) && cabeza.parent != null)
+        {
+            Transform hueso = BuscarHueso(elegido.transform, cabeza.parent.name);
+            if (hueso != null) cabeza.SetParent(hueso, false); // false: queda igual que estaba en su hueso
+        }
+
+        animador = elegido;
+        animador.applyRootMotion = false;                         // lo mueve el script, no la animación
+        animador.cullingMode = AnimatorCullingMode.AlwaysAnimate; // siempre animado
+    }
+
+    // Busca un hueso del esqueleto por su nombre (revisa todos los hijos, uno por uno)
+    Transform BuscarHueso(Transform padre, string nombre)
+    {
+        foreach (Transform hijo in padre)
+        {
+            if (hijo.name == nombre) return hijo;
+            Transform encontrado = BuscarHueso(hijo, nombre);
+            if (encontrado != null) return encontrado;
+        }
+        return null;
+    }
+
+    // Unos cuadros después de aparecer, baja (o sube) el modelo para que sus pies toquen el piso.
+    // El piso está a la altura del objeto Jefe (ahí termina su cápsula). Se hace una sola vez.
+    void LateUpdate()
+    {
+        if (cuerpo == null || cuadrosParaApoyar <= 0) return;
+        cuadrosParaApoyar--;
+        if (cuadrosParaApoyar > 0) return;
+
+        float sobreElPiso = cuerpo.bounds.min.y - transform.position.y; // el punto más bajo de la malla
+        Transform modelo = animador.transform;
+        modelo.position -= Vector3.up * sobreElPiso;
+    }
+
+    // La animación de morir de este modelo tiene otro nombre
+    protected override string EstadoMuerte { get { return "Creep|Death_Action"; } }
+
+    // Ruge y se queda quieto un momento (al aparecer y al entrar en fase 2).
+    // El rugido se hace en el siguiente cuadro: al aparecer, todavía no tiene listo su Animator.
+    public void Rugir()
+    {
+        estado = Estado.Rugiendo;
+        temporizador = duracionRugido;
+        puntoDebilActivo = false;
+        rugidoPendiente = true;
     }
 
     protected override void Update()
@@ -97,6 +200,7 @@ public class EnemigoJefe : Enemigo
         estado = Estado.Normal;
         puntoDebilActivo = false;
         tiempoDesdeSprint = 0f;
+        if (animador != null) animador.SetBool("Cansado", false);
     }
 
     // --------------------------------
@@ -107,11 +211,31 @@ public class EnemigoJefe : Enemigo
     {
         switch (estado)
         {
+            case Estado.Rugiendo: RugirQuieto(); break;
             case Estado.Normal: PerseguirNormal(); break;
             case Estado.Preparando: Preparar(); break;
             case Estado.Sprint: HacerSprint(); break;
             case Estado.Cansado: Descansar(); break;
         }
+    }
+
+    void RugirQuieto()
+    {
+        if (rugidoPendiente)
+        {
+            rugidoPendiente = false;
+            if (animador != null)
+            {
+                animador.SetBool("Cansado", false);
+                animador.SetTrigger("Rugir");
+            }
+            if (sonidos != null) sonidos.Alerta();
+            EfectosCamara.Sacudir(0.5f);
+        }
+        Detener();
+        Mirar(AlJugadorPlano());
+        temporizador -= Time.deltaTime;
+        if (temporizador <= 0f) estado = Estado.Normal;
     }
 
     void PerseguirNormal()
@@ -134,7 +258,11 @@ public class EnemigoJefe : Enemigo
             return;
         }
 
-        Mover(alJugador.normalized, velocidadPersecucion * Mult);
+        // Va hacia la siguiente esquina del camino (rodeando pilares y el altar), no en línea recta
+        Vector3 direccion = SiguientePunto(jugador.position) - transform.position;
+        direccion.y = 0f;
+        if (direccion.sqrMagnitude < 0.01f) direccion = alJugador;
+        Mover(direccion.normalized, velocidadPersecucion * Mult);
     }
 
     void Preparar()
@@ -174,7 +302,6 @@ public class EnemigoJefe : Enemigo
 
     void GolpearConSprint()
     {
-        Debug.Log("[JEFE] GOLPE SPRINT, vida jugador antes del golpe");
         protagonista.RecibirDanio(danioSprint);
 
         Vector3 empuje = AlJugadorPlano().normalized + Vector3.up * 0.3f;
@@ -256,11 +383,21 @@ public class EnemigoJefe : Enemigo
         tiempoEntreAtaques /= multiplicadorFase2;
         CambiarColorNormal(colorFase2);
         if (animador != null) animador.speed = multiplicadorFase2;
+        Rugir(); // avisa que ahora va en serio
     }
 
     protected override void Morir()
     {
         puntoDebilActivo = false;
+        Detener();
+        if (animador != null)
+        {
+            // Si moría cansado o a mitad de un sprint, el Animator se iba a otra animación en vez de caerse
+            animador.SetBool("Cansado", false);
+            animador.ResetTrigger("Sprint");
+            animador.ResetTrigger("Rugir");
+            animador.speed = 1f; // la caída a velocidad normal (en fase 2 iba más rápido)
+        }
         base.Morir();
     }
 
@@ -277,15 +414,17 @@ public class EnemigoJefe : Enemigo
 
     void Mover(Vector3 direccion, float velocidad)
     {
+        if (direccion.sqrMagnitude < 0.0001f) return;
         Quaternion mirar = Quaternion.LookRotation(direccion);
-        transform.rotation = Quaternion.Slerp(transform.rotation, mirar, 8f * Time.deltaTime);
+        rb.MoveRotation(Quaternion.Slerp(rb.rotation, mirar, 8f * Time.deltaTime));
         rb.linearVelocity = new Vector3(direccion.x * velocidad, rb.linearVelocity.y, direccion.z * velocidad);
     }
 
     void Mirar(Vector3 direccion)
     {
+        // Gira de a poco (antes giraba de golpe y parecía que "saltaba" hacia el jugador)
         if (direccion.sqrMagnitude > 0.01f)
-            transform.rotation = Quaternion.LookRotation(direccion.normalized);
+            rb.MoveRotation(Quaternion.Slerp(rb.rotation, Quaternion.LookRotation(direccion.normalized), 6f * Time.deltaTime));
     }
 
     void Detener()
@@ -296,7 +435,8 @@ public class EnemigoJefe : Enemigo
     bool ChocaConPared()
     {
         RaycastHit golpe;
-        return Physics.Raycast(transform.position, direccionSprint, out golpe, 1.2f, ~0, QueryTriggerInteraction.Ignore)
+        // El rayo sale a la altura de la cintura (desde los pies chocaba con el borde del piso)
+        return Physics.Raycast(transform.position + Vector3.up, direccionSprint, out golpe, 1.4f, ~0, QueryTriggerInteraction.Ignore)
             && golpe.transform != jugador && !golpe.transform.IsChildOf(transform);
     }
 }

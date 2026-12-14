@@ -19,7 +19,8 @@ public class Municion : MonoBehaviour, IRecogible
     }
 
     // Crea una caja de munición en el suelo (por ejemplo, al botarla del inventario)
-    public static void CrearCaja(TipoMunicion tipo, int cantidad, Vector3 posicion)
+    // desaparece = false: la caja se queda en el suelo (la munición que viene puesta en un nivel)
+    public static void CrearCaja(TipoMunicion tipo, int cantidad, Vector3 posicion, bool desaparece = true)
     {
         // Si existe el prefab con el modelo real de la caja (carpeta Resources), se usa ese
         string nombrePrefab = tipo == TipoMunicion.Cargador ? "Municion/CajaCargadores" : "Municion/CajaCartuchos";
@@ -28,7 +29,7 @@ public class Municion : MonoBehaviour, IRecogible
         {
             GameObject real = Instantiate(prefab, posicion, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             real.GetComponent<Municion>().cantidad = cantidad;
-            real.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
+            if (desaparece) real.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
             return;
         }
 
@@ -46,7 +47,7 @@ public class Municion : MonoBehaviour, IRecogible
         Municion municion = caja.AddComponent<Municion>();
         municion.tipo = tipo;
         municion.cantidad = cantidad;
-        caja.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
+        if (desaparece) caja.AddComponent<DesaparecerConParpadeo>(); // si no se recoge, desaparece
     }
 
     // ---------- Recoger automático al pasar por encima (sin apretar E) ----------

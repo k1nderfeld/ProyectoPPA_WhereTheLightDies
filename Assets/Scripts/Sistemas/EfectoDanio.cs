@@ -21,6 +21,9 @@ public class EfectoDanio : MonoBehaviour
     {
         protagonista = FindAnyObjectByType<Protagonista>();
 
+        // Gotas de sangre que se escurren por la pantalla (se agregan solas, sin tocar la escena)
+        if (GetComponent<SangrePantalla>() == null) gameObject.AddComponent<SangrePantalla>();
+
         // "profile" crea una copia del perfil solo para esta partida,
         // así no se cambia el archivo PerfilSotano guardado en el proyecto
         Volume volumen = GetComponent<Volume>();

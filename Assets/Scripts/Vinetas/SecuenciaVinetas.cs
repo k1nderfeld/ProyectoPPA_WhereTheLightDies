@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -40,6 +41,12 @@ public class SecuenciaVinetas : MonoBehaviour
     float volumenMusica;      // volumen de la música ya multiplicado por las opciones
     AsyncOperation carga;     // la carga del nivel en segundo plano (si "precargar" está marcado)
 
+    // Textos que cambian según se juegue con teclado o con mando
+    Text textoSaltar;         // el del botón "Saltar"
+    Text textoContinuar;      // el de "Clic para continuar"
+    string saltarTeclado;     // lo que decían al empezar (lo que puso el que armó la escena)
+    string continuarTeclado;
+
     void Start()
     {
         // Igual que en el menú: el cursor se ve y el tiempo corre normal.
@@ -67,12 +74,62 @@ public class SecuenciaVinetas : MonoBehaviour
 
         if (precargar) EmpezarPrecarga();
 
+        // La navegación de menús con mando (SeleccionConMando) elegía sola el botón "Saltar"
+        // y la X lo apretaba: aquí no hay menú, así que se apaga. La X solo pasa viñetas.
+        SeleccionConMando seleccion = FindAnyObjectByType<SeleccionConMando>();
+        if (seleccion != null) seleccion.enabled = false;
+
+        // Busca los textos para cambiarlos si se juega con mando (no hace falta tocar la escena)
+        GameObject botonSaltar = GameObject.Find("Boton_Saltar");
+        if (botonSaltar != null)
+        {
+            // Que el botón no se pueda elegir con el mando (con el mouse se sigue pudiendo hacer clic)
+            Button boton = botonSaltar.GetComponent<Button>();
+            if (boton != null)
+            {
+                Navigation sinNavegacion = new Navigation();
+                sinNavegacion.mode = Navigation.Mode.None;
+                boton.navigation = sinNavegacion;
+            }
+        }
+        if (botonSaltar != null) textoSaltar = botonSaltar.GetComponentInChildren<Text>();
+        if (textoSaltar != null)
+        {
+            saltarTeclado = textoSaltar.text;
+            // "Triángulo: saltar" es más largo: la letra se achica sola si no cabe en el botón
+            textoSaltar.resizeTextForBestFit = true;
+            textoSaltar.resizeTextMinSize = 14;
+            textoSaltar.resizeTextMaxSize = textoSaltar.fontSize;
+        }
+        if (avisoContinuar != null) textoContinuar = avisoContinuar.GetComponentInChildren<Text>(true);
+        if (textoContinuar != null) continuarTeclado = textoContinuar.text;
+
         StartCoroutine(Empezar());
+    }
+
+    // Con mando: X pasa las viñetas y Triángulo salta todo.
+    // El botón "Saltar" no debe quedar seleccionado: si lo está, la X del mando lo "aprieta"
+    // y se salta la escena entera. Con el mouse se sigue pudiendo hacer clic en él.
+    void RevisarMando()
+    {
+        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
+            EventSystem.current.SetSelectedGameObject(null);
+
+        Controles.DetectarDispositivo();
+        if (textoSaltar != null) textoSaltar.text = Controles.UsandoMando ? "Triángulo: saltar  »" : saltarTeclado;
+        if (textoContinuar != null) textoContinuar.text = Controles.UsandoMando ? "X para continuar" : continuarTeclado;
     }
 
     void Update()
     {
-        if (terminando || cambiando || indice < 0) return;
+        RevisarMando();
+        if (terminando) return;
+        if (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame)
+        {
+            Saltar(); // Triángulo
+            return;
+        }
+        if (cambiando || indice < 0) return;
 
         Vineta actual = vinetas[indice];
         if (avisoContinuar != null) avisoContinuar.SetActive(!actual.Animando);
@@ -112,6 +169,7 @@ public class SecuenciaVinetas : MonoBehaviour
     }
 
     // Clic izquierdo o Espacio, Enter o flecha derecha. Con mando: X (abajo) o cruceta a la derecha.
+    // (Triángulo salta todas las viñetas: eso se revisa en Update.)
     bool PidioAvanzar()
     {
         bool clic = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreInterfaz();

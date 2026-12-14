@@ -92,6 +92,6 @@ public class MenuPausa : MonoBehaviour
     void VolverAlMenu()
     {
         Time.timeScale = 1f; // si no, el menú quedaría congelado
-        SceneManager.LoadScene(escenaMenu);
+        PantallaCarga.CargarEscena(escenaMenu);
     }
 }

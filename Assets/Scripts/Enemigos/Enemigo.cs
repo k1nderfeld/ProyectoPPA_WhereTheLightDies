@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 // Clase base de todos los enemigos (basada en la de Pablo).
 // Ve al jugador con rayos en un cono, lo persigue, lo ataca cuando está cerca y muere al quedar sin salud.
@@ -33,12 +34,21 @@ public abstract class Enemigo : MonoBehaviour
     Renderer[] partes;             // las mallas del enemigo, para pintarlas al atacar
     Color[] coloresNormales;
     float finDestello;
-    SonidosEnemigo sonidos;        // puede no tener (entonces es un enemigo mudo)
+    protected SonidosEnemigo sonidos; // puede no tener (entonces es un enemigo mudo)
     bool persiguiendoAntes;
     float proximaRevision;         // cuándo vuelve a lanzar los rayos de visión
     bool resultadoVision;          // lo que vio en la última revisión
     bool cazador;                  // si es true, siempre sabe dónde está el jugador (enemigos de oleada)
     float saludInicial;            // para volver a llenarla al reutilizar el enemigo
+    AnimatorCullingMode modoAnimacion; // cómo se animaba al empezar (al morir se cambia un momento)
+    protected bool dejarCuerpo;        // true: el cuerpo se queda en el suelo (el jefe, para el final)
+
+    // Distancia mínima al jugador (sin contar la altura). Si se acerca más, se le empuja hacia atrás.
+    // 0 = no se usa (el ojo de la pared y el volador). Los que caminan la cambian.
+    protected virtual float DistanciaMinima { get { return 0f; } }
+
+    // Nombre del estado del Animator con la animación de morir (el jefe usa otro nombre)
+    protected virtual string EstadoMuerte { get { return "Morir"; } }
 
     // Reutilización (lo usa el GestorOleadas): al morir se apaga en vez de destruirse,
     // y después se vuelve a usar para otra oleada. Así no se crean y destruyen enemigos todo el rato.
@@ -51,8 +61,10 @@ public abstract class Enemigo : MonoBehaviour
         saludInicial = salud;
         sonidos = GetComponent<SonidosEnemigo>();
         animador = GetComponentInChildren<Animator>();
+        if (animador != null) modoAnimacion = animador.cullingMode;
         if (protagonista != null)
             jugador = protagonista.transform;
+        NoChocarConElJugador();
 
         // Guarda el color original de cada parte para volver a él después del golpe
         partes = GetComponentsInChildren<Renderer>();
@@ -221,29 +233,93 @@ public abstract class Enemigo : MonoBehaviour
     protected virtual void Morir()
     {
         EstaMuerto = true;
-        SoltarObjeto();
-        Sangre.Muerte(transform.position);   // estallido de sangre y charco
-        EfectosCamara.Congelar(0.06f);       // pausa mínima: cada muerte se siente
-        EfectosMando.Vibrar(0.5f, 0.3f, 0.15f);
+
+        // Primero lo importante: que se caiga y desaparezca.
+        // (Antes los efectos iban primero, y si alguno fallaba el cuerpo quedaba de pie "caminando".)
+        if (animador == null)
+        {
+            Desaparecer(0f); // sin modelo animado desaparece al tiro
+        }
+        else
+        {
+            AnimarMuerte();
+            foreach (Collider colision in GetComponentsInChildren<Collider>())
+                colision.enabled = false; // las balas y el jugador ya no chocan con el cuerpo
+            Rigidbody rb = GetComponent<Rigidbody>();
+            if (rb != null) rb.isKinematic = true; // se queda quieto en el suelo
+            if (!dejarCuerpo) Desaparecer(4f);
+        }
+
+        // Después los efectos
         if (sonidos != null)
         {
             sonidos.Muerte();
             sonidos.enabled = false; // ya no gruñe ni camina
         }
+        SoltarObjeto();
+        Sangre.Muerte(transform.position);   // estallido de sangre y charco
+        EfectosCamara.Congelar(0.06f);       // pausa mínima: cada muerte se siente
+        EfectosMando.Vibrar(0.5f, 0.3f, 0.15f);
+    }
 
-        // Sin modelo animado desaparece al tiro; con modelo, se cae y desaparece después
-        if (animador == null)
-        {
-            Desaparecer(0f);
-            return;
-        }
-
-        animador.SetTrigger("Morir");
+    // El cuerpo del enemigo y el del jugador no chocan entre sí con la física.
+    // Antes chocaban: el enemigo empujaba al jugador, lo arrastraba, se le subía encima
+    // o daba vueltas al quedar metido en él. Ahora la distancia la cuida FixedUpdate.
+    // (Las balas siguen pegándole al enemigo: los rayos no usan esta regla.)
+    void NoChocarConElJugador()
+    {
+        if (DistanciaMinima <= 0f || protagonista == null) return;
+        CharacterController cuerpoJugador = protagonista.GetComponent<CharacterController>();
+        if (cuerpoJugador == null) return;
         foreach (Collider colision in GetComponentsInChildren<Collider>())
-            colision.enabled = false; // las balas y el jugador ya no chocan con el cuerpo
+            Physics.IgnoreCollision(cuerpoJugador, colision, true);
+    }
+
+    // Si quedó demasiado cerca del jugador (porque él caminó hacia el enemigo o al revés),
+    // lo corre hacia atrás justo hasta la distancia mínima. Así nunca se meten uno dentro del otro.
+    void FixedUpdate()
+    {
+        if (DistanciaMinima <= 0f || jugador == null || EstaMuerto) return;
+
+        Vector3 desdeJugador = transform.position - jugador.position;
+        desdeJugador.y = 0f;
+        float distancia = desdeJugador.magnitude;
+        if (distancia >= DistanciaMinima) return;
+
+        // Si están en el mismo punto exacto, se aleja hacia atrás de donde mira
+        Vector3 haciaAfuera = distancia > 0.01f ? desdeJugador / distancia : -transform.forward;
+        Vector3 nuevaPosicion = jugador.position + haciaAfuera * DistanciaMinima;
+        nuevaPosicion.y = transform.position.y; // la altura no se toca
+
         Rigidbody rb = GetComponent<Rigidbody>();
-        if (rb != null) rb.isKinematic = true; // se queda quieto en el suelo
-        Desaparecer(4f);
+        if (rb != null && !rb.isKinematic)
+        {
+            rb.position = nuevaPosicion;
+            // Que no siga empujando hacia el jugador
+            Vector3 velocidad = rb.linearVelocity;
+            float haciaJugador = Vector3.Dot(velocidad, -haciaAfuera);
+            if (haciaJugador > 0f) rb.linearVelocity = velocidad + haciaAfuera * haciaJugador;
+        }
+        else
+        {
+            transform.position = nuevaPosicion;
+        }
+    }
+
+    // Pone la animación de caerse aunque esté a mitad de otra (golpe o ataque).
+    // Con el trigger solo, a veces el Animator seguía en "caminar" y el cuerpo quedaba de pie.
+    void AnimarMuerte()
+    {
+        animador.SetFloat("Velocidad", 0f);
+        animador.ResetTrigger("Atacar");
+        animador.ResetTrigger("Golpeado");
+        animador.cullingMode = AnimatorCullingMode.AlwaysAnimate; // que la caída se vea entera
+
+        // Si el modelo tiene el estado de morir, se salta directo a él; si no, se usa el trigger
+        if (animador.HasState(0, Animator.StringToHash(EstadoMuerte)))
+            animador.CrossFade(EstadoMuerte, 0.1f);
+        else
+            animador.SetTrigger("Morir");
     }
 
     // Después de unos segundos el cuerpo desaparece: se apaga (para reutilizarlo) o se destruye
@@ -263,6 +339,7 @@ public abstract class Enemigo : MonoBehaviour
     // Deja al enemigo como nuevo en otro lugar (lo llama el GestorOleadas al reutilizarlo)
     public virtual void Reiniciar(Vector3 posicion, Quaternion giro)
     {
+        CancelInvoke(nameof(Guardar)); // por si quedaba pendiente apagarlo
         transform.SetPositionAndRotation(posicion, giro);
         gameObject.SetActive(true);
 
@@ -270,6 +347,7 @@ public abstract class Enemigo : MonoBehaviour
         EstaMuerto = false;
         foreach (Collider colision in GetComponentsInChildren<Collider>())
             colision.enabled = true;
+        NoChocarConElJugador(); // al apagar y prender los colliders, Unity olvida que no debían chocar
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null)
         {
@@ -280,12 +358,57 @@ public abstract class Enemigo : MonoBehaviour
         {
             animador.Rebind();     // vuelve a la animación inicial (deja de estar "muerto")
             animador.Update(0f);
+            animador.cullingMode = modoAnimacion; // vuelve a ahorrar cuando no se ve
         }
         if (sonidos != null) sonidos.enabled = true;
         if (partes != null) PintarPartes(false);
         finDestello = 0f;
         persiguiendoAntes = false;
+        esquinas = null; // el camino viejo ya no sirve
         contadorAtaque = tiempoEntreAtaques * 0.5f;
+    }
+
+    // ---------- Camino por el mapa de navegación (NavMesh) ----------
+    // En vez de ir en línea recta (y chocar con paredes y pilares), calcula un camino que las rodea
+    // y va de esquina en esquina. El camino se recalcula cada 0,3 s porque el jugador se mueve.
+    // Si no hay mapa de navegación, va en línea recta como antes.
+    // (Está en la clase base porque lo usan el enemigo terrestre y el jefe.)
+    NavMeshPath camino;
+    Vector3[] esquinas;
+    int esquinaActual;
+    float proximoCalculo;
+
+    protected Vector3 SiguientePunto(Vector3 meta)
+    {
+        if (Time.time >= proximoCalculo)
+        {
+            proximoCalculo = Time.time + Random.Range(0.25f, 0.35f); // un poco de azar: no calculan todos a la vez
+            if (camino == null) camino = new NavMeshPath();
+            esquinas = null;
+
+            NavMeshHit desde, hasta;
+            if (NavMesh.SamplePosition(transform.position, out desde, 2f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(meta, out hasta, 3f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(desde.position, hasta.position, NavMesh.AllAreas, camino)
+                && camino.corners.Length > 1)
+            {
+                esquinas = camino.corners;
+                esquinaActual = 1;
+            }
+        }
+        if (esquinas == null) return meta;
+
+        // Si ya llegó a una esquina, pasa a la siguiente
+        while (esquinaActual < esquinas.Length - 1 && DistanciaPlana(esquinas[esquinaActual]) < 0.6f)
+            esquinaActual++;
+        return esquinas[esquinaActual];
+    }
+
+    protected float DistanciaPlana(Vector3 punto)
+    {
+        Vector3 d = punto - transform.position;
+        d.y = 0f;
+        return d.magnitude;
     }
 
     // Lo "oye" si está muy cerca (aunque esté a su espalda) o si corre cerca.

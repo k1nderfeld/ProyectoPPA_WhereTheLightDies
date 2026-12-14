@@ -45,11 +45,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a209d08c857bfa0ab5ff3045b36f0c2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemigoJefe
-  salud: 50
+  salud: 400
   rangoDeteccion: 10
   rangoAtaque: 1.5
-  danio: 34
-  tiempoEntreAtaques: 1
+  danio: 15
+  tiempoEntreAtaques: 1.8
   tiempoMemoria: 3
   distanciaOido: 3
   distanciaOidoCorriendo: 8
@@ -64,8 +64,8 @@ MonoBehaviour:
   tiempoAviso: 0.8
   velocidadSprint: 12
   duracionMaximaSprint: 1.5
-  radioImpactoSprint: 1.8
-  danioSprint: 50
+  radioImpactoSprint: 1.4
+  danioSprint: 18
   fuerzaEmpuje: 12
   tiempoCansado: 4
   porcentajeVidaFase2: 0.5
@@ -138,15 +138,15 @@ PrefabInstance:
       objectReference: {fileID: 9100000, guid: 4d99ca37a29628bcd9fba0e602d021e5, type: 2}
     - target: {fileID: 4306959435859478280, guid: 098b59c6d5565d63fa60144ca876646d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -2.5475626
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4306959435859478280, guid: 098b59c6d5565d63fa60144ca876646d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.08
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4306959435859478280, guid: 098b59c6d5565d63fa60144ca876646d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 2.6757987
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4306959435859478280, guid: 098b59c6d5565d63fa60144ca876646d, type: 3}
       propertyPath: m_LocalRotation.w

@@ -27,6 +27,10 @@ Lista de todos los scripts del proyecto, para qué sirve cada uno y dónde se us
 | `IRecogible` | `Scripts/Recogibles` | **Interfaz** de lo que se recoge con E: un texto para el aviso y el método `Recoger`. La implementan `Arma` y `Municion`. | Ningún objeto |
 | `Municion` | `Scripts/Recogibles` | Caja de cargadores o cartuchos en el suelo. Al recogerla guarda una unidad por vez con `Protagonista.RecogerMunicion`; lo que no cabe se queda en el suelo. `CrearCaja` crea una caja en el suelo (se usa al botar munición). | Cada caja de munición |
 | `AvisoRecoger` | `Scripts/Menu` | Muestra abajo "E  Recoger…" cuando hay algo cerca, o mensajes cortos como "No hay espacio en el inventario". No muestra salud, munición ni estamina (RF-08). | `Canvas_Avisos` |
+| `NivelManager` | `Scripts/Niveles` | Clase `NivelManager` del diagrama. El juego tiene 3 niveles: el 1 (primera sala, 2 oleadas) y el 2 (las catacumbas, 3 oleadas) están en `Sotano_Jugable`; el 3 (*El pozo*, arena del jefe final) lo construye este script por código, 40 m más abajo. Al llegar a la salida del nivel 2 con todo despejado hace un fundido a negro con el nombre del nivel (RF-22), oculta el sótano, genera el NavMesh y guarda el progreso solo (armas y munición). Al entrar a la arena aparece el jefe (`Recursos/Resources/Jefe.prefab`) delante del altar rugiendo, se cierra la entrada y caen cajas de munición y botiquines cada 30 s; al derrotarlo empieza el final (`FinalDelJuego`, RF-23). Si el jefe mata al jugador, al reintentar vuelve a la entrada del pozo y el jefe aparece de nuevo con toda su vida (RF-25). | Se crea solo al cargar una escena con `SalidaNivel` |
+| `FinalDelJuego` | `Scripts/Niveles` | El final después de matar al jefe: se abre un haz de luz delante del altar; al entrar en él la pantalla se pone blanca, aparece un epílogo corto, el título y los créditos subiendo en perspectiva con gotas de sangre por los costados. Termina dando las gracias y vuelve al menú (se puede saltar con Esc). | Lo agrega `NivelManager` al morir el jefe |
+| `PantallaCarga` | `Scripts/Sistemas` | Pantalla de carga con un círculo girando abajo a la derecha. Carga las escenas en segundo plano (`CargarEscena`) y muestra solo el círculo al bajar de nivel. | Se crea sola la primera vez que se usa |
+| `FuenteJuego` | `Scripts/Sistemas` | Entrega la fuente tenebrosa del juego (*Help Me*, con tildes y ñ agregadas) para los textos creados por código. | Clase estática |
 | `SecuenciaVinetas` | `Scripts/Vinetas` | Dirige la intro en viñetas: con cada clic pasa a la siguiente viñeta (las anteriores se quedan en su lugar). Al terminar o al saltar, hace un fundido a negro y carga `Sotano_Jugable`. | `Secuencia` |
 | `CamaraVinetas` | `Scripts/Vinetas` | Mueve la cámara de una viñeta a otra con un movimiento suave. En cada viñeta puede acercarse e inclinarse según su `PuntoCamara`. | `Camara` |
 | `Vineta` | `Scripts/Vinetas` | Una viñeta: su dibujo (`SpriteRenderer`), cómo aparece (Aparecer, Pop, Deslizar o Instantánea), sus sonidos con retraso y dónde se para la cámara. Encuentra sola sus adornos. | Cada `Vineta_XX` |
@@ -74,8 +78,9 @@ El diagrama de clases del equipo está en [`diagrama_clases.png`](diagrama_clase
 | `Inventario` y `Slot` | `Scripts/Jugador/Inventario.cs` y `Slot.cs` | Hechas: 4 slots, capacidad fija, munición y armas (un arma grande reserva slots) |
 | `Arma` y subclases | `Scripts/Armas/` | Hechas `Arma`, `Pistola`, `Escopeta` y `CuerpoACuerpo`. Falta `Granada` (RF-16) |
 | `Enemigo` y `EnemigoTerrestre` | `Scripts/Enemigos/EnemigoTerrestre.cs` | En progreso: solo tiene la visión por rayos; no hay clase `Enemigo` base (#11) |
-| `EnemigoVolador` y `JefeFinal` | — | No existen (#11 y #13) |
-| `GameManager` y `NivelManager` | — | No existen (#13) |
+| `EnemigoVolador` y `JefeFinal` | `Scripts/Enemigos/EnemigoVolador.cs` y `EnemigoJefe.cs` | Hechos. El jefe aparece en el nivel 3 desde `NivelManager` |
+| `NivelManager` | `Scripts/Niveles/NivelManager.cs` | Hecho: `CargarSiguiente` (RF-22), el nivel 3 (el pozo), el combate con el jefe (RF-23) y el reinicio desde el último nivel guardado (RF-25) |
+| `GameManager` | — | No existe (#13) |
 | Munición recogible (no está en el diagrama) | `Scripts/Recogibles/Municion.cs` | Hecha (se recoge con E) |
 
 `Inventario` y `Slot` agregan métodos de apoyo que no están en el diagrama (`AgregarMunicion`, `QuitarMunicion`, `ContarMunicion`, `GuardarArma`, `Reservar`, `Vaciar`); no cambian sus atributos ni sus relaciones.

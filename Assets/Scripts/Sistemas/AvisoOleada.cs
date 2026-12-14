@@ -51,7 +51,7 @@ public class AvisoOleada : MonoBehaviour
         GameObject objeto = new GameObject(nombre);
         objeto.transform.SetParent(transform, false);
         Text t = objeto.AddComponent<Text>();
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        t.font = FuenteJuego.Tenebrosa;
         t.fontSize = tamano;
         t.fontStyle = estilo;
         t.alignment = TextAnchor.MiddleCenter;

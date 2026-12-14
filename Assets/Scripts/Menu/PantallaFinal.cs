@@ -57,6 +57,14 @@ public class PantallaFinal : MonoBehaviour
         Mostrar(panelVictoria);
     }
 
+    // La llama el final del juego (FinalDelJuego): termina la partida sin mostrar ningún panel.
+    // Así ya no se puede pausar ni aparece la derrota mientras corre el final.
+    public void TerminarJuego()
+    {
+        Terminado = true;
+        PuntoDeControl.Borrar(); // la próxima partida empieza de cero
+    }
+
     void Mostrar(GameObject panel)
     {
         Terminado = true;
@@ -69,12 +77,12 @@ public class PantallaFinal : MonoBehaviour
     void Reintentar()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name); // carga el mismo nivel de nuevo
+        PantallaCarga.CargarEscena(SceneManager.GetActiveScene().name); // carga el mismo nivel de nuevo
     }
 
     void VolverAlMenu()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(escenaMenu);
+        PantallaCarga.CargarEscena(escenaMenu);
     }
 }

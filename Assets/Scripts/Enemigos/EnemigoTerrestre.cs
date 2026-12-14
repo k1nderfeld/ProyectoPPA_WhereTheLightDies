@@ -15,6 +15,9 @@ public class EnemigoTerrestre : Enemigo
 
     Rigidbody rb;
     Vector3 destino;
+
+    // Más cerca que esto del jugador no puede estar (se detiene a 1,2 para atacar)
+    protected override float DistanciaMinima { get { return 0.9f; } }
     float temporizador;
     float tiempoQuieto;
 
@@ -44,50 +47,7 @@ public class EnemigoTerrestre : Enemigo
         base.Reiniciar(posicion, giro);
         destino = posicion;
         temporizador = tiempoDireccion;
-        esquinas = null;
         tiempoQuieto = 0f;
-    }
-
-    // ---------- Camino por el mapa de navegación (NavMesh) ----------
-    // En vez de ir en línea recta (y chocar con paredes y pilares), calcula un camino que las rodea
-    // y va de esquina en esquina. El camino se recalcula cada 0,3 s porque el jugador se mueve.
-    // Si no hay mapa de navegación, va en línea recta como antes.
-    NavMeshPath camino;
-    Vector3[] esquinas;
-    int esquinaActual;
-    float proximoCalculo;
-
-    Vector3 SiguientePunto(Vector3 meta)
-    {
-        if (Time.time >= proximoCalculo)
-        {
-            proximoCalculo = Time.time + Random.Range(0.25f, 0.35f); // un poco de azar: no calculan todos a la vez
-            if (camino == null) camino = new NavMeshPath();
-            esquinas = null;
-
-            NavMeshHit desde, hasta;
-            if (NavMesh.SamplePosition(transform.position, out desde, 2f, NavMesh.AllAreas)
-                && NavMesh.SamplePosition(meta, out hasta, 3f, NavMesh.AllAreas)
-                && NavMesh.CalculatePath(desde.position, hasta.position, NavMesh.AllAreas, camino)
-                && camino.corners.Length > 1)
-            {
-                esquinas = camino.corners;
-                esquinaActual = 1;
-            }
-        }
-        if (esquinas == null) return meta;
-
-        // Si ya llegó a una esquina, pasa a la siguiente
-        while (esquinaActual < esquinas.Length - 1 && DistanciaPlana(esquinas[esquinaActual]) < 0.6f)
-            esquinaActual++;
-        return esquinas[esquinaActual];
-    }
-
-    float DistanciaPlana(Vector3 punto)
-    {
-        Vector3 d = punto - transform.position;
-        d.y = 0f;
-        return d.magnitude;
     }
 
     protected override void Update()
@@ -131,7 +91,9 @@ public class EnemigoTerrestre : Enemigo
         // Si ya está cerca, se detiene a atacar en vez de pegarse al jugador
         if (alJugador.magnitude <= distanciaParaDetenerse)
         {
-            transform.rotation = Quaternion.LookRotation(alJugador);
+            // Gira de a poco hacia el jugador (antes giraba de golpe y, muy encima de él, daba vueltas)
+            if (alJugador.sqrMagnitude > 0.04f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(alJugador), 8f * Time.deltaTime);
             rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
             return;
         }
