@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 612086924340017600}
   - component: {fileID: 8416319254151872101}
+  - component: {fileID: 5512409938212773001}
   m_Layer: 0
   m_Name: Jefe
   m_TagString: Untagged
@@ -17,6 +18,26 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &5512409938212773001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1927484220814551504}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53340c4cfdd127449858c30650f74165, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  alerta: {fileID: 8300000, guid: 3d6c2d4cf1ee2c24fb179b40bbd889d6, type: 3}
+  grunido: {fileID: 8300000, guid: cd1bcee840abb2b45892f2ad8338a433, type: 3}
+  golpe: {fileID: 8300000, guid: 0a889a45ac549dc44a131c41d6865185, type: 3}
+  muerte: {fileID: 8300000, guid: 0ab5299e4d3d8f746b4c787e091bd07f, type: 3}
+  paso: {fileID: 8300000, guid: 06a696672f904984095a3e995c9b9afe, type: 3}
+  distanciaMaxima: 35
+  tiempoEntrePasos: 0.8
+  tono: 0.65
 --- !u!4 &612086924340017600
 Transform:
   m_ObjectHideFlags: 0

@@ -229,7 +229,7 @@ public class EnemigoJefe : Enemigo
                 animador.SetBool("Cansado", false);
                 animador.SetTrigger("Rugir");
             }
-            if (sonidos != null) sonidos.Alerta();
+            if (sonidos != null) sonidos.Rugido();
             EfectosCamara.Sacudir(0.5f);
         }
         Detener();
@@ -303,6 +303,7 @@ public class EnemigoJefe : Enemigo
     void GolpearConSprint()
     {
         protagonista.RecibirDanio(danioSprint);
+        if (sonidos != null) sonidos.Golpe();
 
         Vector3 empuje = AlJugadorPlano().normalized + Vector3.up * 0.3f;
         Rigidbody rbJugador = jugador.GetComponent<Rigidbody>();

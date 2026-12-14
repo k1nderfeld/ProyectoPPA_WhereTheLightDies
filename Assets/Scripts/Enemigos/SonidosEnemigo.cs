@@ -17,6 +17,7 @@ public class SonidosEnemigo : MonoBehaviour
 
     public float distanciaMaxima = 18f;     // más lejos de esto no se oye
     public float tiempoEntrePasos = 0.6f;   // caminando; persiguiendo es la mitad
+    public float tono = 1f;                 // menos de 1 = más grave (el jefe usa 0,65 para sonar más grande)
 
     // Lo cambia Enemigo cada cuadro
     public bool Persiguiendo { get; set; }
@@ -74,6 +75,13 @@ public class SonidosEnemigo : MonoBehaviour
         Tocar(fuente, alerta, Random.Range(0.9f, 1.05f), 1f);
     }
 
+    // Rugido sin esperar los 5 segundos de la alerta (el jefe al aparecer y en su fase 2)
+    public void Rugido()
+    {
+        ultimaAlerta = Time.time;
+        Tocar(fuente, alerta, 0.95f, 1f);
+    }
+
     public void Golpe()
     {
         Tocar(fuente, golpe, Random.Range(0.9f, 1.1f), 1f);
@@ -83,13 +91,25 @@ public class SonidosEnemigo : MonoBehaviour
     public void Muerte()
     {
         if (muerte != null)
-            AudioSource.PlayClipAtPoint(muerte, transform.position, Ajustes.VolumenEfectos);
+        {
+            // Con el tono del enemigo (PlayClipAtPoint no deja cambiar el tono, por eso se arma a mano)
+            GameObject objeto = new GameObject("Sonido_Muerte");
+            objeto.transform.position = transform.position;
+            AudioSource sonido = objeto.AddComponent<AudioSource>();
+            sonido.spatialBlend = 1f;
+            sonido.minDistance = 2f;
+            sonido.maxDistance = distanciaMaxima;
+            sonido.rolloffMode = AudioRolloffMode.Linear;
+            sonido.pitch = tono;
+            sonido.PlayOneShot(muerte, Ajustes.VolumenEfectos);
+            Destroy(objeto, muerte.length / tono + 0.5f);
+        }
     }
 
     void Tocar(AudioSource fuente, AudioClip clip, float tono, float volumen)
     {
         if (clip == null) return;
-        fuente.pitch = tono; // un poco distinto cada vez para que no suene repetido
+        fuente.pitch = tono * this.tono; // un poco distinto cada vez para que no suene repetido
         fuente.PlayOneShot(clip, volumen * Ajustes.VolumenEfectos);
     }
 }
