@@ -463,7 +463,7 @@ public class NivelManager : MonoBehaviour
 
     GameObject Bloque(string nombre, Vector3 centro, Vector3 escala, Material material)
     {
-        GameObject bloque = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject bloque = MaterialPrimitivo.Crear(PrimitiveType.Cube);
         bloque.name = nombre;
         bloque.transform.SetParent(raiz, false);
         bloque.transform.localPosition = centro;
@@ -492,7 +492,7 @@ public class NivelManager : MonoBehaviour
         GameObject cadena = Bloque("Cadena", new Vector3(x, alto - largoCadena * 0.5f, z), new Vector3(0.04f, largoCadena, 0.04f), materialCadena);
         Destroy(cadena.GetComponent<Collider>());
 
-        GameObject saco = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        GameObject saco = MaterialPrimitivo.Crear(PrimitiveType.Capsule);
         saco.name = "Saco";
         saco.transform.SetParent(raiz, false);
         saco.transform.localPosition = new Vector3(x, alto - largoCadena - 0.45f, z);
@@ -504,7 +504,7 @@ public class NivelManager : MonoBehaviour
 
     void Mancha(float x, float z, float tamano)
     {
-        GameObject mancha = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        GameObject mancha = MaterialPrimitivo.Crear(PrimitiveType.Quad);
         mancha.name = "Mancha";
         mancha.transform.SetParent(raiz, false);
         mancha.transform.localPosition = new Vector3(x, 0.012f, z);
@@ -516,7 +516,7 @@ public class NivelManager : MonoBehaviour
 
     void ManchaPared(Vector3 posicion, float giroY, Vector2 tamano)
     {
-        GameObject mancha = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        GameObject mancha = MaterialPrimitivo.Crear(PrimitiveType.Quad);
         mancha.name = "Mancha_Pared";
         mancha.transform.SetParent(raiz, false);
         mancha.transform.localPosition = posicion;

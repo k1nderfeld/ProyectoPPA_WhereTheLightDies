@@ -35,7 +35,7 @@ public class Proyectil : MonoBehaviour
     // Crea un proyectil simple (esfera roja brillante) sin necesidad de un prefab
     public static GameObject CrearEsfera(Vector3 posicion, Quaternion giro)
     {
-        GameObject bala = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject bala = MaterialPrimitivo.Crear(PrimitiveType.Sphere);
         bala.name = "Proyectil";
         bala.transform.SetPositionAndRotation(posicion, giro);
         bala.transform.localScale = Vector3.one * 0.3f;

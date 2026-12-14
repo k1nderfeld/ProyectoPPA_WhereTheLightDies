@@ -34,7 +34,7 @@ public class Municion : MonoBehaviour, IRecogible
         }
 
         // Si no, una caja simple de color (como antes)
-        GameObject caja = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject caja = MaterialPrimitivo.Crear(PrimitiveType.Cube);
         caja.name = tipo == TipoMunicion.Cargador ? "Cargadores" : "Cartuchos";
         caja.transform.position = posicion + Vector3.up * 0.06f;
         caja.transform.localScale = new Vector3(0.22f, 0.12f, 0.15f);

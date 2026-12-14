@@ -79,7 +79,7 @@ public class FinalDelJuego : MonoBehaviour
     void CrearHaz()
     {
         // Un cilindro largo y transparente que atraviesa el techo
-        GameObject cilindro = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        GameObject cilindro = MaterialPrimitivo.Crear(PrimitiveType.Cylinder);
         cilindro.name = "Haz_De_Luz";
         Destroy(cilindro.GetComponent<Collider>()); // no choca con nada
         cilindro.transform.SetParent(transform, true);
