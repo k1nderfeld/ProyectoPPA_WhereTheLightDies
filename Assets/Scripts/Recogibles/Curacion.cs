@@ -20,7 +20,7 @@ public class Curacion : MonoBehaviour
             return;
         }
 
-        GameObject botiquin = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject botiquin = MaterialPrimitivo.Crear(PrimitiveType.Cube);
         botiquin.name = "Botiquin";
         botiquin.transform.position = posicion + Vector3.up * 0.25f;
         botiquin.transform.localScale = new Vector3(0.25f, 0.25f, 0.25f);

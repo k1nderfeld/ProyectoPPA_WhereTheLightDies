@@ -96,7 +96,7 @@ public class SalidaNivel : MonoBehaviour
         Material sangre = Resources.Load<Material>("Sangre/Charco_2");
         if (sangre != null)
         {
-            GameObject charco = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            GameObject charco = MaterialPrimitivo.Crear(PrimitiveType.Quad);
             charco.name = "Sangre_Puerta";
             Destroy(charco.GetComponent<Collider>());
             charco.transform.SetParent(puerta, false);
@@ -168,7 +168,7 @@ public class SalidaNivel : MonoBehaviour
     // Un cubo sin choque (el trigger de la salida es el que importa)
     Transform Bloque(string nombre, Transform padre, Vector3 posicion, Vector3 tamano, Material material)
     {
-        GameObject cubo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject cubo = MaterialPrimitivo.Crear(PrimitiveType.Cube);
         cubo.name = nombre;
         Destroy(cubo.GetComponent<Collider>());
         cubo.transform.SetParent(padre, false);

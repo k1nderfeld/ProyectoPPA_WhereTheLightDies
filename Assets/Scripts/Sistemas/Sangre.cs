@@ -62,7 +62,7 @@ public static class Sangre
         }
         if (gotas.Count >= MaximoGotas) return null;
 
-        GameObject gota = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject gota = MaterialPrimitivo.Crear(PrimitiveType.Cube);
         gota.name = "Gota";
         gota.GetComponent<Renderer>().sharedMaterial = ObtenerMaterial(gota);
         gota.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -86,7 +86,7 @@ public static class Sangre
         GameObject charco;
         if (charcos.Count < MaximoCharcos)
         {
-            charco = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            charco = MaterialPrimitivo.Crear(PrimitiveType.Quad);
             Object.Destroy(charco.GetComponent<Collider>());
             charco.name = "Charco";
             charco.GetComponent<Renderer>().sharedMaterial = ObtenerMaterial(charco);

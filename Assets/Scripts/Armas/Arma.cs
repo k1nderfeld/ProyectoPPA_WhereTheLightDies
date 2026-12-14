@@ -134,7 +134,7 @@ public abstract class Arma : MonoBehaviour, IRecogible
     {
         if (materialMarca == null) return;
 
-        GameObject marca = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        GameObject marca = MaterialPrimitivo.Crear(PrimitiveType.Quad);
         Destroy(marca.GetComponent<Collider>());
         marca.transform.position = golpe.point + golpe.normal * 0.005f; // un poco separada de la pared
         marca.transform.rotation = Quaternion.LookRotation(-golpe.normal); // mirando hacia afuera de la pared
