@@ -114,6 +114,38 @@ public class NivelManager : MonoBehaviour
         CrearFundido();
     }
 
+    void Start()
+    {
+        if (PuntoDeControl.HayGuardado && PuntoDeControl.Nivel > 1) Reiniciar();
+    }
+
+    public void Reiniciar()
+    {
+        if (EnTransicion || PuntoDeControl.Nivel <= 1) return;
+        StartCoroutine(Reaparecer(Mathf.Min(PuntoDeControl.Nivel, cantidadNiveles)));
+    }
+
+    IEnumerator Reaparecer(int nivel)
+    {
+        EnTransicion = true;
+        Pintar(1f, 0f);
+        yield return null;
+
+        protagonista.enabled = false;
+        PuntoDeControl.Cargar(protagonista);
+        nivelActual = nivel;
+        ConstruirNivel(nivel);
+        titulo.text = diseno.titulo + "\n<size=34>" + diseno.subtitulo + "</size>";
+
+        yield return Fundir(1f, 1f, 0f, 1f, 0.4f);
+        yield return new WaitForSecondsRealtime(duracionTitulo * 0.6f);
+        yield return Fundir(1f, 0f, 1f, 0f, duracionFundido);
+
+        protagonista.enabled = true;
+        protagonista.MostrarMensaje("Vuelves al inicio del nivel");
+        EnTransicion = false;
+    }
+
     void OnDestroy()
     {
         if (Instancia == this) Instancia = null;
@@ -202,6 +234,7 @@ public class NivelManager : MonoBehaviour
 
         nivelActual = nivel;
         ConstruirNivel(nivel);
+        PuntoDeControl.GuardarNivel(protagonista, nivel);
         titulo.text = diseno.titulo + "\n<size=34>" + diseno.subtitulo + "</size>";
 
         yield return Fundir(1f, 1f, 0f, 1f, 0.6f);
