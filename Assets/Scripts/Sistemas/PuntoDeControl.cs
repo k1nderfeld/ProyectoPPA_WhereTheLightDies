@@ -10,6 +10,7 @@ public static class PuntoDeControl
 {
     public static bool HayGuardado { get; private set; }
     public static string Zona { get; private set; }          // nombre de la ZonaGuardado donde aparece
+    public static int Nivel { get; private set; }
 
     // Armas: nombre del objeto, balas cargadas y balas sueltas
     static List<string> armas = new List<string>();
@@ -30,6 +31,7 @@ public static class PuntoDeControl
     {
         HayGuardado = false;
         Zona = null;
+        Nivel = 0;
         armas.Clear();
         balasCargadas.Clear();
         balasSueltas.Clear();
@@ -57,6 +59,12 @@ public static class PuntoDeControl
         if (protagonista.ArmaEquipada != null) armaEnLaMano = protagonista.ArmaEquipada.name;
         cargadores = inventario.ContarMunicion(TipoMunicion.Cargador);
         cartuchos = inventario.ContarMunicion(TipoMunicion.Cartucho);
+    }
+
+    public static void GuardarNivel(Protagonista protagonista, int nivel)
+    {
+        Guardar(protagonista, "Nivel_" + nivel);
+        Nivel = nivel;
     }
 
     // Le devuelve al jugador lo guardado (se llama al cargar la escena)
